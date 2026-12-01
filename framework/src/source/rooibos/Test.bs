@@ -1,30 +1,36 @@
 import "pkg:/source/rooibos/TestResult.bs"
 import "pkg:/source/rooibos/TestGroup.bs"
+import "pkg:/source/rooibos/TestConstructorData.bs"
 
 namespace rooibos
     ' @ignore
     class Test
 
-        public name
-        public isSolo
+        public name as string
+        public isSolo as boolean
+        public isAsync as boolean
+        public asyncTimeout as integer
+        public slow as integer
         public noCatch = false
-        public funcName
-        public isIgnored
-        public lineNumber
-        public paramLineNumber
-        public testSuite = invalid
-        public testGroup = invalid
-        public deferred = invalid
+        public funcName as string
+        public isIgnored as boolean
+        public lineNumber as integer
+        public paramLineNumber as integer
+        public testSuite as BaseTestSuite = invalid
+        public testGroup as TestGroup = invalid
+        public deferred as roSGNode = invalid
 
-        public rawParams
-        public paramTestIndex
+        public rawParams as roAssociativeArray
+        public paramTestIndex as integer = 0
         public isParamTest = false
         public isParamsValid = false
         public expectedNumberOfParams = 0
 
-        public result = invalid
+        public result as TestResult = invalid
 
-        function new(testGroup as rooibos.TestGroup, data as roAssociativeArray, testSuite = invalid as rooibos.BaseTestSuite)
+        protected rooibosTimer as roTimespan = invalid
+
+        function new(testGroup as rooibos.TestGroup, data as rooibos.TestCaseData, testSuite = invalid as rooibos.BaseTestSuite)
             m.testGroup = testGroup
             if testSuite <> invalid then
                 m.testSuite = testSuite
@@ -46,10 +52,6 @@ namespace rooibos
             m.isParamTest = data.isParamTest
             m.expectedNumberOfParams = data.expectedNumberOfParams
 
-            if m.testSuite.isNodeTest then
-                m.deferred = rooibos.promises.create()
-            end if
-
             if m.isParamTest then
                 m.name = m.name + strI(m.paramTestIndex)
             end if
@@ -59,6 +61,10 @@ namespace rooibos
 
         function run() as dynamic
             m.rooibosTimer = createObject("roTimespan")
+            ' not in the constructor - the main thread builds these too, and would leak the promise
+            if m.testSuite.isNodeTest then
+                m.deferred = rooibos.promises.create()
+            end if
 
             if m.isParamTest then
                 m.rooibosTimer.mark()
@@ -94,11 +100,11 @@ namespace rooibos
         ' and resolves or rejects the deferred based on the result of the test promise.
         ' Also records the execution time of the test if not already recorded.
         function markDoneWhenTestCompletes(testPromise as roSGNoderooibos_promises_Promise)
-            rooibos.promises.chain(testPromise, m).then(function(result as dynamic, m as roAssociativeArray)
+            rooibos.promises.chain(testPromise, m).then(function(result as dynamic, m as rooibos.Test)  'bs:disable-line: LINT1006
                 m.recordExecutionTime()
                 rooibos.common.logDebug("Test promise resolved")
                 rooibos.promises.resolve(result, m.deferred)
-            end function).catch(function(error as dynamic, m as roAssociativeArray)
+            end function).catch(function(error as dynamic, m as rooibos.Test)  'bs:disable-line: LINT1006
                 m.recordExecutionTime()
                 rooibos.common.logDebug("Test promise rejected")
                 rooibos.promises.reject(error, m.deferred)
@@ -106,20 +112,22 @@ namespace rooibos
         end function
 
         function registerTimeout()
-            rooibos.promises.internal.delay(function(m as roAssociativeArray)
-                if not rooibos.promises.isComplete(m.deferred) then
-                    m.recordExecutionTime(m.asyncTimeout)
-                    m.testSuite.fail(`Test execution exceeded ${m.asyncTimeout}ms`)
-                    rooibos.promises.resolve(invalid, m.deferred)
+            ' isRooibosTestTimeout is how cleanupNodeTestSuite finds this timer if it's still pending
+            rooibos.promises.internal.delay(function(context as roAssociativeArray)  'bs:disable-line: LINT1006
+                test = context.test as rooibos.Test
+                if not rooibos.promises.isComplete(test.deferred) then
+                    test.recordExecutionTime(test.asyncTimeout)
+                    test.testSuite.fail(`Test execution exceeded ${test.asyncTimeout}ms`)
+                    rooibos.promises.resolve(invalid, test.deferred)
                 end if
-            end function, m, m.asyncTimeout / 1000)
+            end function, { test: m, isRooibosTestTimeout: true }, m.asyncTimeout / 1000)
         end function
 
         function recordExecutionTimeWhenDone()
-            rooibos.promises.chain(m.deferred, m).then(function(result as dynamic, m as roAssociativeArray)
+            rooibos.promises.chain(m.deferred, m).then(function(result as dynamic, m as rooibos.Test)  'bs:disable-line: LINT1006
                 m.recordExecutionTime()
                 rooibos.promises.resolve(result, m.deferred)
-            end function).catch(function(error as dynamic, m as roAssociativeArray)
+            end function).catch(function(error as dynamic, m as rooibos.Test)  'bs:disable-line: LINT1006
                 m.recordExecutionTime()
                 rooibos.promises.reject(error, m.deferred)
             end function)
