@@ -48,5 +48,18 @@ namespace rooibos
             m.hasFailures = m.failedCount > 0 or m.crashedCount > 0
         end function
 
+        function toData() as roAssociativeArray
+            return {
+                time: m.time
+                ranCount: m.ranCount
+                passedCount: m.passedCount
+                failedCount: m.failedCount
+                crashedCount: m.crashedCount
+                ignoredCount: m.ignoredCount
+                ignoredTestNames: m.ignoredTestNames
+                hasFailures: m.hasFailures
+            }
+        end function
+
     end class
 end namespace

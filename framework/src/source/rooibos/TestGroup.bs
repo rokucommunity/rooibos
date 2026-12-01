@@ -41,10 +41,6 @@ namespace rooibos
             m.afterEachFunctionName = data.afterEachFunctionName
             m.lineNumber = data.lineNumber
 
-            if m.isNodeTest then
-                m.deferred = rooibos.promises.create()
-            end if
-
             m.global = testSuite.global
             m.top = testSuite.top
             m.scene = testSuite.scene
@@ -64,6 +60,8 @@ namespace rooibos
             m.notifyReportersOnTestGroupBegin()
             if m.testSuite.isNodeTest = true then
                 rooibos.common.logTrace("THIS GROUP IS ASYNC")
+                ' not in the constructor - the main thread builds these too, and would leak the promise
+                m.deferred = rooibos.promises.create()
                 m.runAsync()
                 return m.deferred
             else
