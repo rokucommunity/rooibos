@@ -1,0 +1,39 @@
+namespace tests
+    ' suites run in name order - the Zz is so this runs after all the node suites
+    @suite
+    class ZzNodeSuiteCleanupTests extends rooibos.BaseTestSuite
+
+        protected override function setup()
+            ' the last node suite's cleanup runs on the render thread, give it a moment
+            port = CreateObject("roMessagePort")
+            wait(500, port)
+        end function
+
+        '+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+        @describe("node suites are freed once they finish")
+        '+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+
+        @it("leaves no node suite nodes behind")
+        function _()
+            leaked = []
+            for each node in m.top.getRoots()
+                if node.hasField("rooibosRunSuite") then
+                    leaked.push(node.subtype())
+                end if
+            end for
+            m.assertEmpty(leaked)
+        end function
+
+        @it("leaves no rooibos promise nodes behind")
+        function _()
+            leaked = 0
+            for each node in m.top.getRoots()
+                if node.subtype() = "rooibos_promises_Promise" then
+                    leaked++
+                end if
+            end for
+            m.assertEqual(leaked, 0)
+        end function
+
+    end class
+end namespace
