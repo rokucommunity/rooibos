@@ -116,10 +116,6 @@ namespace rooibos
                 m.generatedNodeName = data.generatedNodeName
                 m.isFailingFast = false
 
-                if m.isNodeTest then
-                    m.deferred = rooibos.promises.create()
-                end if
-
                 m.stats = new rooibos.Stats()
             end if
         end function
@@ -2795,10 +2791,24 @@ namespace rooibos
         function testSuiteDone()
             rooibos.common.logTrace("Indicating test suite is done")
             m.notifyReportersOnSuiteComplete()
+
+            ' plain data only - the suite/groups/tests reference each other, `top` and their promises, so sending
+            ' them leaves cycles on the main thread (and in this field) that keep the node alive
+            groups = []
+            for each group in m.groups
+                tests = []
+                for each test in group.tests
+                    tests.push({ result: test.result.toData() })
+                end for
+                groups.push({
+                    stats: group.stats.toData()
+                    hasFailures: group.hasFailures
+                    tests: tests
+                })
+            end for
             m.testRunner.top.rooibosTestResult = {
-                stats: m.stats
-                tests: m.tests
-                groups: m.groups
+                stats: m.stats.toData()
+                groups: groups
             }
         end function
 
