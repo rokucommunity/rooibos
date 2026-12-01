@@ -162,6 +162,9 @@ namespace rooibos
                 m.nodeContext.testSuite = testSuite
                 m.nodeTestName = nodeTestName
                 m.nodeContext.testRunner = m
+                ' main thread sets this once it has the results
+                m.top.addField("rooibosCleanup", "boolean", false)
+                m.top.observeFieldScoped("rooibosCleanup", "rooibos_cleanupNodeTestSuite")
             end if
 
             if testSuite <> invalid then
@@ -268,6 +271,9 @@ namespace rooibos
                     else
                         rooibos.common.logError(`The node test ${testSuite.name} did not indicate test completion. Did you call m.done() in your test? Did you correctly configure your node test? Please refer to : https://github.com/rokucommunity/rooibos/blob/master/docs/index.md#testing-scenegraph-nodes`)
                     end if
+                    if node.hasField("rooibosCleanup") then
+                        node.rooibosCleanup = true
+                    end if
                     m.testScene.removeChild(node)
                     return
 
@@ -283,15 +289,15 @@ namespace rooibos
             testSuite.failedCount += testSuite.testsData.count()
         end function
 
-        private function mergeGroups(testSuite as rooibos.BaseTestSuite, groups as rooibos.TestGroup[])
+        private function mergeGroups(testSuite as rooibos.BaseTestSuite, groups as rooibos.NodeTestGroupResultData[])
             for i = 0 to testSuite.groups.count() - 1
                 group = groups[i]
                 realGroup = testSuite.groups[i]
                 realGroup.stats.merge(group.stats)
                 realGroup.hasFailures = group.hasFailures
                 realGroup.tests = []
-                for testDataIndex = 0 to group.testsData.count() - 1
-                    testData = group.testsData[testDataIndex]
+                for testDataIndex = 0 to realGroup.testsData.count() - 1
+                    testData = realGroup.testsData[testDataIndex]
                     realTest = new rooibos.Test(m as rooibos.TestGroup, testData, testSuite)
                     realGroup.tests.push(realTest)
                     test = group.tests[testDataIndex]
@@ -344,6 +350,28 @@ namespace rooibos
         nodeRunner.runInNodeMode(name)
     end function
 
+    ' everything rooibos put in the node's m references the node and each other - those cycles keep the node
+    ' (and everything the tests created on it) alive after it's removed
+    ' @ignore
+    function cleanupNodeTestSuite()
+        m.top.unobserveFieldScoped("rooibosCleanup")
+
+        ' pending test timeouts would keep this scope alive until they fire
+        for each key in m.keys()
+            item = m[key]
+            if left(key, 8) = "__delay_" and rooibos.common.isAssociativeArray(item) and rooibos.common.isAssociativeArray(item.context) and item.context.isRooibosTestTimeout = true then
+                item.timer.control = "stop"
+                item.timer.unobserveFieldScoped("fire")
+                m.delete(key)
+            end if
+        end for
+
+        m.delete("testRunner")
+        m.delete("testSuite")
+        ' suite/groups/tests still reference each other
+        RunGarbageCollector()
+    end function
+
     ' @ignore
     function onTestSuiteComplete()
         m.testRunner.onTestSuiteComplete()
@@ -360,7 +388,16 @@ namespace rooibos
     interface RooibosTestResultData
         stats as rooibos.Stats
         optional testSuites as BaseTestSuite[]
-        optional tests as rooibos.Test[]
-        optional groups as rooibos.TestGroup[]
+        optional groups as rooibos.NodeTestGroupResultData[]
+    end interface
+
+    interface NodeTestGroupResultData
+        stats as rooibos.Stats
+        hasFailures as boolean
+        tests as rooibos.NodeTestResultData[]
+    end interface
+
+    interface NodeTestResultData
+        result as rooibos.TestResult
     end interface
 end namespace
