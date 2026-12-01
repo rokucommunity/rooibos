@@ -173,6 +173,9 @@ namespace rooibos
                     end function)
                 else
                     rooibos.common.logTrace("Error running test before each function")
+                    m.notifyReportersOnTestBegin(test)
+                    m.notifyReportersOnTestComplete(test)
+                    m.stats.appendTestResult(test.result)
                     m.isTestFailedDueToEarlyExit = true
                     m.finishAsyncTests()
                 end if
