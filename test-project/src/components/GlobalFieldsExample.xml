@@ -1,0 +1,7 @@
+<component name="GlobalFieldsExample" extends="Group">
+    <interface>
+        <field id="seenUserName" type="string" />
+        <field id="seenEverywhere" type="string" />
+        <field id="hasNullField" type="boolean" />
+    </interface>
+</component>

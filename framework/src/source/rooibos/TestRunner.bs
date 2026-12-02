@@ -15,6 +15,8 @@ namespace rooibos
         public config = invalid
         public testSuites = []
         private runtimeConfig = invalid
+        private globalFieldsSeed = invalid
+        private globalFieldsLoaded = false
         private stats = invalid
         private top = invalid
 
@@ -33,6 +35,52 @@ namespace rooibos
             m.config = m.runtimeConfig.getRuntimeConfig()
 
             m.testReporters = m.getTestReporters()
+        end function
+
+        ' Reads the file configured by the `globalFields` option, if any. The file is a JSON object whose
+        ' keys are @SGNode type names (or "*" for every node suite) and whose values are
+        ' { fieldName: value } maps.
+        private function loadGlobalFieldsSeed() as dynamic
+            path = m.config.globalFields
+            if path = invalid then
+                return invalid
+            end if
+            seed = ParseJson(ReadAsciiFile(path))
+            if type(seed) <> "roAssociativeArray" then
+                rooibos.common.logError(`Could not read the globalFields file ${path}`)
+                return invalid
+            end if
+            return seed
+        end function
+
+        ' Sets the seeded fields for a node suite on m.global before its node is created: the "*" entries
+        ' first, then the entries for the suite's @SGNode type. A field that is already on m.global is
+        ' overwritten, but only with a value of the same type: addFields keeps the field's first type
+        ' and setField with another type is a mismatch, so seed a given field with one type throughout.
+        private function applyGlobalFields(nodeName as dynamic) as void
+            ' only the main runner creates node suites, so the file is read once, on first use
+            if m.globalFieldsLoaded <> true then
+                m.globalFieldsLoaded = true
+                m.globalFieldsSeed = m.loadGlobalFieldsSeed()
+            end if
+            if m.globalFieldsSeed = invalid then
+                return
+            end if
+            for each key in ["*", nodeName]
+                fields = m.globalFieldsSeed[key]
+                if type(fields) = "roAssociativeArray" then
+                    for each fieldName in fields
+                        value = fields[fieldName]
+                        if value <> invalid then
+                            newField = {}
+                            newField[fieldName] = value
+                            ' addFields does nothing for a field that already exists
+                            m.nodeContext.global.addFields(newField)
+                            m.nodeContext.global.setField(fieldName, value)
+                        end if
+                    end for
+                end if
+            end for
         end function
 
         ' Executes all tests for a project, as per the config
@@ -235,6 +283,7 @@ namespace rooibos
             if testSuite.generatedNodeName <> "" then
                 rooibos.common.logDebug(`+++++RUNNING NODE TEST${chr(10)}node type is ${testSuite.generatedNodeName}`)
 
+                m.applyGlobalFields(testSuite.nodeName)
                 nodeCreator = CreateObject("roSGNode", "RooibosNodeCreator")
                 node = nodeCreator@.CreateNode(testSuite.generatedNodeName, m.testScene)
                 port = CreateObject("roMessagePort")
