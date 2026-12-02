@@ -12,6 +12,7 @@ import type { CoverageMap as CoverageModelJson } from './lib/rooibos/CodeCoverag
 import { resolveCliRooibosConfig } from './lib/rooibos/RooibosConfig';
 import { resolveCliDevice } from './lib/rooibos/resolveCliDevice';
 import type { ResolvedCliDevice } from './lib/rooibos/resolveCliDevice';
+import { RuntimeErrorContinuer } from './lib/rooibos/RuntimeErrorContinuer';
 import { loadCoverageModel, writeCoverageReportsFromCounts } from './lib/rooibos/CoverageReporter';
 
 /**
@@ -57,6 +58,7 @@ let options = yargs
     .option('coverage-dir', { type: 'string', default: './coverage', description: 'Directory to write coverage reports into when codeCoverage is on: lcov.info, coverage-final.json and an html/ report.' })
     .option('code-coverage', { type: 'boolean', description: 'Turn code coverage on (or off with --no-code-coverage) for the CLI\'s build, overriding the rooibos block of the bsconfig. Has no effect with --no-build.' })
     .option('staging-dir', { type: 'string', description: 'Path to the built package directory (staging output). With --no-build this is zipped and deployed as-is; otherwise it overrides where the build stages. Coverage models are read from here.' })
+    .option('continue-on-runtime-error', { type: 'boolean', default: false, description: 'After a device runtime error, send a continue at the debugger prompt instead of ending the run. If the device does not continue within a few seconds the run fails with a message. The run is always reported as failed (exit code 1). Off by default.' })
     .option('build', { type: 'boolean', default: true, description: 'Pass --no-build to skip the internal bsc build and deploy an existing staging directory (from --staging-dir or the bsconfig). Assumes it was built with the rooibos plugin so coverage helpers are present.' })
     .check((argv) => {
         password = argv.password ?? process.env.ROKU_PASSWORD;
@@ -216,7 +218,21 @@ async function main() {
         });
     }
 
+    const runtimeErrorContinuer = new RuntimeErrorContinuer({
+        enabled: options['continue-on-runtime-error'],
+        sendContinue: () => telnet.continue(),
+        onGiveUp: (message) => {
+            console.error(message);
+            currentErrorCode = 1;
+            doExit(true).catch(e => {
+                console.error(e);
+                process.exit(1);
+            });
+        }
+    });
+
     async function doExit(emitAppExit = false) {
+        runtimeErrorContinuer.dispose();
         // don't kill the process while coverage reports are still being written
         await coverageReportPromise;
         if (emitAppExit) {
@@ -228,6 +244,7 @@ async function main() {
 
     telnet.on('console-output', (output) => {
         console.log(output);
+        runtimeErrorContinuer.onOutput(output);
 
         for (const line of output.split('\n')) {
             if (line.includes('+-=-coverage-counts:start')) {
@@ -265,11 +282,16 @@ async function main() {
     telnet.on('runtime-error', (error) => {
         console.error(`Runtime Error: ${error.errorCode} - ${error.message}`);
         currentErrorCode = 1;
+        if (runtimeErrorContinuer.onRuntimeError()) {
+            return;
+        }
         doExit(true).catch(e => {
             console.error(e);
             process.exit(1);
         });
     });
+
+    telnet.on('cannot-continue', () => runtimeErrorContinuer.onCannotContinue());
 
     telnet.on('app-exit', () => {
         doExit(false).catch(e => {
