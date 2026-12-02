@@ -12,6 +12,7 @@ import type { CoverageMap as CoverageModelJson } from './lib/rooibos/CodeCoverag
 import { resolveCliRooibosConfig } from './lib/rooibos/RooibosConfig';
 import { resolveCliDevice } from './lib/rooibos/resolveCliDevice';
 import type { ResolvedCliDevice } from './lib/rooibos/resolveCliDevice';
+import { AppExitGuard, validateAppExitGraceOption } from './lib/rooibos/AppExitGuard';
 import { loadCoverageModel, writeCoverageReportsFromCounts } from './lib/rooibos/CoverageReporter';
 
 /**
@@ -57,8 +58,13 @@ let options = yargs
     .option('coverage-dir', { type: 'string', default: './coverage', description: 'Directory to write coverage reports into when codeCoverage is on: lcov.info, coverage-final.json and an html/ report.' })
     .option('code-coverage', { type: 'boolean', description: 'Turn code coverage on (or off with --no-code-coverage) for the CLI\'s build, overriding the rooibos block of the bsconfig. Has no effect with --no-build.' })
     .option('staging-dir', { type: 'string', description: 'Path to the built package directory (staging output). With --no-build this is zipped and deployed as-is; otherwise it overrides where the build stages. Coverage models are read from here.' })
+    .option('app-exit-grace', { type: 'number', description: 'Fail the run (exit code 1) when the app exits without having printed a [Rooibos Result] line. An app-exit within this many milliseconds after deploy is held back as the previously running channel closing; it only fails the run if the window ends and the new app has printed nothing since. Does not cover a [Rooibos Shutdown] line without a result. Off by default.' })
     .option('build', { type: 'boolean', default: true, description: 'Pass --no-build to skip the internal bsc build and deploy an existing staging directory (from --staging-dir or the bsconfig). Assumes it was built with the rooibos plugin so coverage helpers are present.' })
     .check((argv) => {
+        const appExitGraceError = validateAppExitGraceOption(argv);
+        if (appExitGraceError) {
+            return new Error(appExitGraceError);
+        }
         password = argv.password ?? process.env.ROKU_PASSWORD;
         if (!password) {
             return new Error('You must provide a password. (--password, or ROKU_PASSWORD in .env)');
@@ -216,7 +222,28 @@ async function main() {
         });
     }
 
+    //set once the run is ending, so a later app-exit (our own exit signals one) cannot change the exit code
+    let exiting = false;
+    const appExitGuard = new AppExitGuard({
+        graceMs: options['app-exit-grace'],
+        onDeferredExit: (failure) => {
+            if (exiting) {
+                return;
+            }
+            if (failure) {
+                console.error(failure);
+                currentErrorCode = 1;
+            }
+            doExit(false).catch(e => {
+                console.error(e);
+                process.exit(1);
+            });
+        }
+    });
+
     async function doExit(emitAppExit = false) {
+        exiting = true;
+        appExitGuard.dispose();
         // don't kill the process while coverage reports are still being written
         await coverageReportPromise;
         if (emitAppExit) {
@@ -228,6 +255,7 @@ async function main() {
 
     telnet.on('console-output', (output) => {
         console.log(output);
+        appExitGuard.onOutput(output);
 
         for (const line of output.split('\n')) {
             if (line.includes('+-=-coverage-counts:start')) {
@@ -272,6 +300,16 @@ async function main() {
     });
 
     telnet.on('app-exit', () => {
+        if (!exiting) {
+            const decision = appExitGuard.onAppExit();
+            if (!decision.exit) {
+                return;
+            }
+            if (decision.failure) {
+                console.error(decision.failure);
+                currentErrorCode = 1;
+            }
+        }
         doExit(false).catch(e => {
             console.error(e);
             process.exit(1);
@@ -295,6 +333,7 @@ async function main() {
     }
 
     await deployBuiltFiles();
+    appExitGuard.deployed();
 }
 
 main().catch(e => {
