@@ -19,3 +19,4 @@ bslint.json
 out
 *.tgz
 jsdoc.json
+dist/e2e
