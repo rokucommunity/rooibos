@@ -21,7 +21,8 @@ export enum AnnotationType {
     Async = 'async',
     Tags = 'tags',
     NoCatch = 'nocatch',
-    NoEarlyExit = 'noearlyexit'
+    NoEarlyExit = 'noearlyexit',
+    DeviceOnly = 'deviceonly'
 }
 
 let annotationLookup = {
@@ -42,7 +43,8 @@ let annotationLookup = {
     async: AnnotationType.Async,
     tags: AnnotationType.Tags,
     nocatch: AnnotationType.NoCatch,
-    noearlyexit: AnnotationType.NoEarlyExit
+    noearlyexit: AnnotationType.NoEarlyExit,
+    deviceonly: AnnotationType.DeviceOnly
 };
 
 interface ParsedComment {
@@ -156,6 +158,11 @@ export class RooibosAnnotation {
 
                 for (const annotation of getAnnotationsOfType(AnnotationType.Tags)) {
                     tags = annotation.getArguments().map((a) => a?.toString());
+                }
+
+                // `@deviceOnly` is shorthand for `@tags("deviceOnly")`: add the `deviceOnly` tag to this item
+                if (getAnnotationsOfType(AnnotationType.DeviceOnly).length > 0 && !tags.includes('deviceOnly')) {
+                    tags = [...tags, 'deviceOnly'];
                 }
 
 
