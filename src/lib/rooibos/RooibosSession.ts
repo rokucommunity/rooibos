@@ -15,6 +15,8 @@ import type { MockUtil } from './MockUtil';
 // eslint-disable-next-line
 const pkg = require('../../../package.json');
 
+const GLOBAL_FIELDS_PKG_PATH = 'rooibos_global_fields.json';
+
 export class RooibosSession {
 
     constructor(builder: ProgramBuilder, fileFactory: FileFactory) {
@@ -117,6 +119,32 @@ export class RooibosSession {
         }
     }
 
+    /**
+     * Copies the file named by the `globalFields` option into the staging dir, where the test runner reads it
+     */
+    addGlobalFieldsFile(program: Program) {
+        if (!this.config.globalFields) {
+            return;
+        }
+        if (typeof this.config.globalFields !== 'string') {
+            throw new Error('rooibos: the globalFields option must be a path to a JSON file (a string)');
+        }
+        // like bsc does for rootDir, stagingDir and outFile: relative to the bsconfig's folder when there is one
+        const cwd = program.options.cwd ?? process.cwd();
+        const baseDir = program.options.project ? path.dirname(path.resolve(cwd, program.options.project)) : cwd;
+        const filePath = path.resolve(baseDir, this.config.globalFields);
+        let contents: any;
+        try {
+            contents = JSON.parse(fsExtra.readFileSync(filePath, 'utf8'));
+        } catch (e) {
+            throw new Error(`rooibos: could not read the globalFields file ${filePath}: ${e.message}`);
+        }
+        if (contents === null || typeof contents !== 'object' || Array.isArray(contents)) {
+            throw new Error(`rooibos: the globalFields file ${filePath} must contain a JSON object`);
+        }
+        this.fileFactory.addFileToRootDir(program, GLOBAL_FIELDS_PKG_PATH, JSON.stringify(contents));
+    }
+
     addTestRunnerMetadata(editor: AstEditor) {
         let runtimeConfig = this._builder.program.getFile<BrsFile>('source/rooibos/RuntimeConfig.bs');
         const classStatement = runtimeConfig?.ast?.findChild<ClassStatement>((node) => {
@@ -152,7 +180,8 @@ export class RooibosSession {
                         "throwOnFailedAssertion": ${this.config.throwOnFailedAssertion ? 'true' : 'false'}
                         "keepAppOpen": ${this.config.keepAppOpen === undefined || this.config.keepAppOpen ? 'true' : 'false'}
                         "shutdownDelay": ${this.config.shutdownDelay ?? 400}
-                        "codeCoverage": ${this.config.codeCoverage ? 'true' : 'false'}
+                        "codeCoverage": ${this.config.codeCoverage ? 'true' : 'false'}${this.config.globalFields ? `
+                        "globalFields": "pkg:/${GLOBAL_FIELDS_PKG_PATH}"` : ''}
                     }
                 `).ast.statements[0]
             );

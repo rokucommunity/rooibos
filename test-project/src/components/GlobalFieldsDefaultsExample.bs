@@ -1,0 +1,6 @@
+function Init() as void
+    ' this node type has no entry in the globalFields file, so it only gets the "*" values
+    if m.global.seededEverywhere <> invalid then
+        m.top.seenEverywhere = m.global.seededEverywhere
+    end if
+end function

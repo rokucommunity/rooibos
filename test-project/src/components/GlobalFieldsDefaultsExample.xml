@@ -1,0 +1,5 @@
+<component name="GlobalFieldsDefaultsExample" extends="Group">
+    <interface>
+        <field id="seenEverywhere" type="string" />
+    </interface>
+</component>

@@ -168,6 +168,7 @@ export class RooibosPlugin implements CompilerPlugin {
 
     afterProgramTranspile(program: Program, entries: TranspileObj[], editor: AstEditor) {
         this.session.addLaunchHookFileIfNotPresent();
+        this.session.addGlobalFieldsFile(program);
         this.codeCoverageProcessor.generateMetadata(this.config.codeCoverage, program);
     }
 

@@ -50,6 +50,15 @@ export interface RooibosConfig {
     testSceneName?: string;
 
     /**
+     * Path to a JSON file, relative to the folder of the bsconfig (like `rootDir`), or to the cwd when no bsconfig is used with values to put on `m.global`
+     * before each `@SGNode` suite creates its node. Top-level keys are `@SGNode` type names, plus `*` for
+     * values applied to every node suite; each value is a map of field name to value, e.g.
+     * `{ "*": { "isDebug": false }, "MyWidget": { "user": { "name": "test" } } }`.
+     * The file is copied into the test build. Not set by default.
+     */
+    globalFields?: string;
+
+    /**
      * How long (in milliseconds) to sleep before exiting the app when `keepAppOpen` is false,
      * to give the IO/telnet connection time to finish sending all the logs. Defaults to 400.
      */

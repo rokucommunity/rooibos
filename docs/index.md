@@ -173,6 +173,7 @@ Here is the information converted into a Markdown table:
 | testsFilePattern?                  | string          | The pattern to use to find tests. This is a glob. The default is "**/*.spec.bs"                                                                                                                    |
 | tags?                              | string[]        | The tags listed here control what is run. You can use !tagname to indicate any tests/suites that are skipped. All other tags are ANDed. This is useful for running specific subsets of your suite. |
 | testSceneName                      | string          | Test scene to use for the test run. Provide a different name here if you need custom setup in your scene. You should extend or duplicate the RooibosScene component (found in RooibosScene.xml)    |
+| globalFields?                      | string          | Path to a JSON file, relative to the folder of the bsconfig (like `rootDir`), with values to set on `m.global` before each `@SGNode` suite creates its node. See [Seeding m.global for node suites](#seeding-mglobal-for-node-suites). Not set by default |
 | isGlobalMethodMockingEnabled       | boolean         | Default is false. Enables mocking and stubbing support for global and namespace functions                                                                                                          |
 | isGlobalMethodMockingEfficientMode | boolean         | default to true, when set causes rooibos to modify only those functions that were mocked or stubbed                                                                                                |
 | globalMethodMockingExcludedFiles   | string[]        | Files that rooibos will not modify when adding global function or namespace function mocking support                                                                                               |
@@ -658,6 +659,35 @@ testFailures:
 
 Note that all test suites contain the param `nodeContext`, which contains a reference to the node, global object and scene.
 
+
+### Seeding m.global for node suites
+
+Components under test often read `m.global.someField` in `init()`. Rather than writing a custom `testSceneName` scene that sets those fields, point the `globalFields` option at a JSON file:
+
+```
+  "rooibos": {
+    "globalFields": "test/globalFields.json"
+  }
+```
+
+The file is copied into the test build. Its top-level keys are `@SGNode` type names, plus `*` for values that apply to every node suite. Each value is a map of field name to value:
+
+```json
+{
+  "*": { "isDebug": false },
+  "MyWidget": { "user": { "name": "test user" } }
+}
+```
+
+Before each `@SGNode` suite creates its node, the `*` values and then the values for that suite's node type are set on `m.global`, so the node's `init()` sees them. Notes:
+
+ - A field is added to `m.global` the first time it is seeded and stays there. A later suite that seeds the same field gets its own value only if the value has the same type as the first one (the field keeps its first type), so seed a given field with one type throughout. To make sure every suite starts from the same value of a field, list it under `*`.
+ - `null` values are skipped.
+ - Seeding a field that Rooibos or the platform already put on `m.global` (for example `testsScene`) overwrites it, so choose your own field names.
+ - The file is read when the project is built; in watch mode, editing only the JSON file does not trigger a rebuild.
+ - `globalFields` must be a string path; anything else stops the build with an error.
+ - Plain (non-`@SGNode`) suites are not affected.
+ - Nothing is seeded unless the option is set.
 
 ## Using mocks and stubs
 <a name="mocks-and-stubs"></a>

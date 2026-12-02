@@ -4181,6 +4181,113 @@ describe('RooibosPlugin', () => {
 
             destroyProgram();
         });
+
+        describe('globalFields', () => {
+            function setupWithGlobalFields(globalFields?: string) {
+                setupProgram({
+                    rootDir: _rootDir,
+                    stagingFolderPath: _stagingFolderPath,
+                    stagingDir: _stagingFolderPath,
+                    cwd: _rootDir,
+                    rooibos: globalFields ? { globalFields: globalFields } : {}
+                });
+            }
+
+            function getRuntimeConfigFunction() {
+                return getFunctionContents(
+                    getContents('source/rooibos/RuntimeConfig.brs'),
+                    /^__rooibos_RuntimeConfig_method_getRuntimeConfig$/
+                );
+            }
+
+            it('does not add the option or a file when globalFields is not set', async () => {
+                setupWithGlobalFields();
+                program.validate();
+                await builder.transpile();
+
+                expect(getRuntimeConfigFunction()).not.to.include('globalFields');
+                expect(fsExtra.pathExistsSync(s`${_stagingFolderPath}/rooibos_global_fields.json`)).to.be.false;
+                destroyProgram();
+            });
+
+            it('copies the file into the staging dir and points the runtime config at it', async () => {
+                fsExtra.outputFileSync(s`${_rootDir}/globals.json`, JSON.stringify({
+                    '*': { isDebug: false },
+                    'MyWidget': { user: { name: 'test' } }
+                }, undefined, 4));
+                setupWithGlobalFields('globals.json');
+                program.validate();
+                await builder.transpile();
+
+                expect(getRuntimeConfigFunction()).to.include(`"globalFields": "pkg:/rooibos_global_fields.json"`);
+                expect(fsExtra.readJsonSync(s`${_stagingFolderPath}/rooibos_global_fields.json`)).to.eql({
+                    '*': { isDebug: false },
+                    'MyWidget': { user: { name: 'test' } }
+                });
+                destroyProgram();
+            });
+
+            it('resolves the path against cwd when there is no bsconfig, not rootDir', async () => {
+                fsExtra.outputFileSync(s`${tmpPath}/config/globals.json`, '{"*": {"a": 1}}');
+                setupProgram({
+                    rootDir: _rootDir,
+                    stagingFolderPath: _stagingFolderPath,
+                    stagingDir: _stagingFolderPath,
+                    cwd: tmpPath,
+                    rooibos: { globalFields: 'config/globals.json' }
+                });
+                program.validate();
+                await builder.transpile();
+
+                expect(fsExtra.readJsonSync(s`${_stagingFolderPath}/rooibos_global_fields.json`)).to.eql({ '*': { a: 1 } });
+                destroyProgram();
+            });
+
+            it('resolves the path against the folder of the bsconfig when there is one', async () => {
+                fsExtra.outputFileSync(s`${tmpPath}/proj/bsconfig.json`, '{}');
+                fsExtra.outputFileSync(s`${tmpPath}/proj/globals.json`, '{"*": {"b": 2}}');
+                setupProgram({
+                    project: s`${tmpPath}/proj/bsconfig.json`,
+                    rootDir: _rootDir,
+                    stagingFolderPath: _stagingFolderPath,
+                    stagingDir: _stagingFolderPath,
+                    cwd: _rootDir,
+                    rooibos: { globalFields: 'globals.json' }
+                });
+                program.validate();
+                await builder.transpile();
+
+                expect(fsExtra.readJsonSync(s`${_stagingFolderPath}/rooibos_global_fields.json`)).to.eql({ '*': { b: 2 } });
+                destroyProgram();
+            });
+
+            it('fails with a clear message when globalFields is not a string', () => {
+                setupProgram({
+                    rootDir: _rootDir,
+                    stagingFolderPath: _stagingFolderPath,
+                    stagingDir: _stagingFolderPath,
+                    rooibos: { globalFields: { a: 1 } }
+                });
+                program.validate();
+                expect(() => plugin.session.addGlobalFieldsFile(program)).to.throw('globalFields option must be a path');
+                destroyProgram();
+            });
+
+            it('fails with a clear message when the file is missing', () => {
+                setupWithGlobalFields('missing.json');
+                program.validate();
+                expect(() => plugin.session.addGlobalFieldsFile(program)).to.throw('could not read the globalFields file');
+                destroyProgram();
+            });
+
+            it('fails when the file is not a JSON object', () => {
+                fsExtra.outputFileSync(s`${_rootDir}/globals.json`, '[1, 2]');
+                setupWithGlobalFields('globals.json');
+                program.validate();
+                expect(() => plugin.session.addGlobalFieldsFile(program)).to.throw('must contain a JSON object');
+                destroyProgram();
+            });
+        });
     });
 
     describe.skip('run a local project', () => {
