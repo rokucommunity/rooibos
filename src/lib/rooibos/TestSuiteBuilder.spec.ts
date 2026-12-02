@@ -6,6 +6,7 @@ import { BrsFile, Program, ProgramBuilder } from 'brighterscript';
 import { RooibosSession } from './RooibosSession';
 import { FileFactory } from './FileFactory';
 import type { TestGroup } from './TestGroup';
+import { SessionInfo } from './RooibosSessionInfo';
 
 let program: Program;
 let fileFactory: FileFactory;
@@ -1032,6 +1033,91 @@ describe('TestSuiteBuilder tests ', () => {
             expect(getTestCase(ts, 0, 3).isIgnored).to.be.false;
             expect(ts.hasIgnoredTests).to.be.true;
 
+        });
+    });
+
+    describe('deviceOnly', () => {
+        const source = `
+            namespace Tests
+                @deviceOnly
+                @suite("device suite")
+                class DeviceSuite extends rooibos.BaseTestSuite
+                    @describe("group1")
+
+                    @it("one")
+                    function test_one()
+                    end function
+                end class
+
+                @suite("mixed suite")
+                class MixedSuite extends rooibos.BaseTestSuite
+                    @describe("group1")
+
+                    @it("plain")
+                    function test_plain()
+                    end function
+
+                    @deviceOnly
+                    @it("device test")
+                    function test_device()
+                    end function
+
+                    @deviceOnly
+                    @tags("video")
+                    @it("device and tagged test")
+                    function test_both()
+                    end function
+
+                    @deviceOnly
+                    @describe("device group")
+
+                    @it("in device group")
+                    function test_in_group()
+                    end function
+                end class
+            end namespace
+        `;
+
+        function createSuites() {
+            let file = new BrsFile('test1.bs', 'test1.bs', program);
+            file.parse(source);
+            return testSuiteBuilder.processFile(file);
+        }
+
+        it('adds the deviceOnly tag to a suite', () => {
+            const [deviceSuite] = createSuites();
+            expect([...deviceSuite.annotation.tags]).to.eql(['deviceOnly']);
+        });
+
+        it('adds the deviceOnly tag to a test and keeps its other tags', () => {
+            const mixed = createSuites()[1];
+            expect(mixed.annotation.tags.size).to.equal(0);
+            expect(getTestCase(mixed, 0, 0).annotation.tags.size).to.equal(0);
+            expect([...getTestCase(mixed, 0, 1).annotation.tags]).to.eql(['deviceOnly']);
+            expect([...getTestCase(mixed, 0, 2).annotation.tags]).to.eql(['video', 'deviceOnly']);
+        });
+
+        it('adds the deviceOnly tag to a group', () => {
+            const mixed = createSuites()[1];
+            expect([...getGroup(mixed, 1).annotation.tags]).to.eql(['deviceOnly']);
+        });
+
+        it('is excluded by !deviceOnly, like @tags("deviceOnly")', () => {
+            const [deviceSuite, mixed] = createSuites();
+            const info = new SessionInfo({ tags: ['!deviceOnly'] } as any);
+            expect(info.isExcludedByTag(deviceSuite, false)).to.be.true;
+            expect(info.isExcludedByTag(mixed, false)).to.be.false;
+            expect(info.isExcludedByTag(getTestCase(mixed, 0, 0), true)).to.be.false;
+            expect(info.isExcludedByTag(getTestCase(mixed, 0, 1), true)).to.be.true;
+            expect(info.isExcludedByTag(getTestCase(mixed, 0, 2), true)).to.be.true;
+            expect(info.isExcludedByTag(getGroup(mixed, 1), true)).to.be.true;
+        });
+
+        it('excludes nothing when no tag filter is set', () => {
+            const [deviceSuite, mixed] = createSuites();
+            const info = new SessionInfo({} as any);
+            expect(info.isExcludedByTag(deviceSuite, false)).to.be.false;
+            expect(info.isExcludedByTag(getTestCase(mixed, 0, 1), true)).to.be.false;
         });
     });
 
