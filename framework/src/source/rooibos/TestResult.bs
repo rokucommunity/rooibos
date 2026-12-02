@@ -29,6 +29,20 @@ namespace rooibos
             m.error = other.error
         end function
 
+        function toData() as roAssociativeArray
+            return {
+                isFail: m.isFail
+                isCrash: m.isCrash
+                isSkipped: m.isSkipped
+                actual: m.actual
+                expected: m.expected
+                message: m.message
+                lineNumber: m.lineNumber
+                time: m.time
+                error: m.error
+            }
+        end function
+
         function reset() as void
             m.isFail = false
             m.isCrash = false
