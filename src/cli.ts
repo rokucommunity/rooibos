@@ -167,8 +167,17 @@ async function main() {
     await telnet.activate();
     await telnet.connect();
 
-    const failRegex = /\[Rooibos Result\]: (FAIL|PASS)/g;
-    const endRegex = /\[Rooibos Shutdown\]/g;
+    // Not global: a /g regex keeps lastIndex between exec() calls on different output chunks
+    // and can skip a match.
+    const failRegex = /\[Rooibos Result\]: (FAIL|PASS)/;
+    const endRegex = /\[Rooibos Shutdown\]/;
+    let resultSeen = false;
+
+    // Sideloading makes an already-running (or instant-on suspended) dev channel exit, and that
+    // app-exit can arrive before the new package has launched. Only treat app-exit as the end of
+    // the run once the sideload has finished and the new package has compiled.
+    let sideloadComplete = false;
+    let appReadySinceDeploy = false;
 
     const outputDir = path.resolve(options['coverage-dir']);
     let capturingCounts = false;
@@ -220,6 +229,10 @@ async function main() {
     async function doExit(emitAppExit = false) {
         // don't kill the process while coverage reports are still being written
         await coverageReportPromise;
+        if (!resultSeen) {
+            console.error('[rooibos] the run ended without a [Rooibos Result] line - failing the run');
+            currentErrorCode = 1;
+        }
         if (emitAppExit) {
             (telnet as any).beginAppExit();
         }
@@ -249,6 +262,7 @@ async function main() {
         //check for Fails or Crashes
         let failMatches = failRegex.exec(output);
         if (failMatches && failMatches.length > 0) {
+            resultSeen = true;
             if (failMatches[1] === 'FAIL') {
                 currentErrorCode = 1;
             }
@@ -272,7 +286,16 @@ async function main() {
         });
     });
 
+    // TelnetAdapter emits 'app-ready' on the AppCompileComplete beacon but doesn't type it
+    (telnet as any).on('app-ready', () => {
+        appReadySinceDeploy = true;
+    });
+
     telnet.on('app-exit', () => {
+        if (!sideloadComplete || !appReadySinceDeploy) {
+            console.log('[rooibos] ignoring app-exit from the previously running channel');
+            return;
+        }
         doExit(false).catch(e => {
             console.error(e);
             process.exit(1);
@@ -285,6 +308,7 @@ async function main() {
     async function deployBuiltFiles() {
         // With --no-build, deploy the staging dir we just zipped; otherwise sideload the
         // outDir that the rooibos build just staged.
+        appReadySinceDeploy = false;
         if (deployZipPath) {
             console.log(`Deploying ${deployZipPath} to ${deviceLabel}`);
             await rokuDeploy.sideload({
@@ -292,6 +316,7 @@ async function main() {
                 device: device,
                 zip: deployZipPath
             });
+            sideloadComplete = true;
             return;
         }
         console.log(`Deploying ${buildOutDir} to ${deviceLabel}`);
@@ -300,6 +325,7 @@ async function main() {
             device: device,
             dir: buildOutDir
         });
+        sideloadComplete = true;
     }
 
     await deployBuiltFiles();
