@@ -19,6 +19,7 @@
         "cli": "ts-node src/cli.ts",
         "coverage:run": "ts-node src/cli.ts --project coverage-sample/bsconfig.json --coverage-dir coverage-sample/coverage",
         "cli:device": "ts-node src/cli.ts --project test-project/bsconfig.device.json",
+        "cli:device:app-exit": "ts-node src/cli.ts --project test-project/bsconfig.app-exit.json",
         "package": "npm run build && npm pack"
     },
     "dependencies": {
