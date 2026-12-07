@@ -12,6 +12,7 @@ import type { CoverageMap as CoverageModelJson } from './lib/rooibos/CodeCoverag
 import { resolveCliRooibosConfig } from './lib/rooibos/RooibosConfig';
 import { resolveCliDevice } from './lib/rooibos/resolveCliDevice';
 import type { ResolvedCliDevice } from './lib/rooibos/resolveCliDevice';
+import { IdleWatchdog, validateIdleTimeoutOption } from './lib/rooibos/IdleWatchdog';
 import { loadCoverageModel, writeCoverageReportsFromCounts } from './lib/rooibos/CoverageReporter';
 
 /**
@@ -57,8 +58,13 @@ let options = yargs
     .option('coverage-dir', { type: 'string', default: './coverage', description: 'Directory to write coverage reports into when codeCoverage is on: lcov.info, coverage-final.json and an html/ report.' })
     .option('code-coverage', { type: 'boolean', description: 'Turn code coverage on (or off with --no-code-coverage) for the CLI\'s build, overriding the rooibos block of the bsconfig. Has no effect with --no-build.' })
     .option('staging-dir', { type: 'string', description: 'Path to the built package directory (staging output). With --no-build this is zipped and deployed as-is; otherwise it overrides where the build stages. Coverage models are read from here.' })
+    .option('idle-timeout', { type: 'number', description: 'Fail the run when the device prints nothing for this many seconds after deploy (a stalled run), with exit code 1. Off by default.' })
     .option('build', { type: 'boolean', default: true, description: 'Pass --no-build to skip the internal bsc build and deploy an existing staging directory (from --staging-dir or the bsconfig). Assumes it was built with the rooibos plugin so coverage helpers are present.' })
     .check((argv) => {
+        const idleTimeoutError = validateIdleTimeoutOption(argv);
+        if (idleTimeoutError) {
+            return new Error(idleTimeoutError);
+        }
         password = argv.password ?? process.env.ROKU_PASSWORD;
         if (!password) {
             return new Error('You must provide a password. (--password, or ROKU_PASSWORD in .env)');
@@ -225,7 +231,20 @@ async function main() {
         });
     }
 
+    const idleWatchdog = new IdleWatchdog({
+        timeoutSec: options['idle-timeout'],
+        onIdle: (message) => {
+            console.error(message);
+            currentErrorCode = 1;
+            doExit(true).catch(e => {
+                console.error(e);
+                process.exit(1);
+            });
+        }
+    });
+
     async function doExit(emitAppExit = false) {
+        idleWatchdog.dispose();
         // don't kill the process while coverage reports are still being written
         await coverageReportPromise;
         if (!resultSeen) {
@@ -241,6 +260,7 @@ async function main() {
 
     telnet.on('console-output', (output) => {
         console.log(output);
+        idleWatchdog.onOutput();
 
         for (const line of output.split('\n')) {
             if (line.includes('+-=-coverage-counts:start')) {
@@ -320,6 +340,7 @@ async function main() {
     }
 
     await deployBuiltFiles();
+    idleWatchdog.start();
 }
 
 main().catch(e => {
