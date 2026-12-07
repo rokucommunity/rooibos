@@ -1,0 +1,10 @@
+function Init() as void
+    ' reads values that the node suite's globalFields entry puts on m.global
+    if m.global.seededUser <> invalid then
+        m.top.seenUserName = m.global.seededUser.name
+    end if
+    if m.global.seededEverywhere <> invalid then
+        m.top.seenEverywhere = m.global.seededEverywhere
+    end if
+    m.top.hasNullField = m.global.hasField("seededNull")
+end function

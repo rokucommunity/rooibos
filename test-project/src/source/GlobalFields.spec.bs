@@ -1,0 +1,39 @@
+import "pkg:/source/rooibos/BaseTestSuite.bs"
+
+namespace tests
+    @SGNode("GlobalFieldsExample")
+    @suite
+    class GlobalFieldsTests extends rooibos.BaseTestSuite
+
+        @describe("globalFields option")
+
+        @it("seeds m.global before the node is created")
+        function _()
+            m.assertEqual(m.top.seenUserName, "test user")
+        end function
+
+        @it("lets the node entry override the * entry")
+        function _()
+            m.assertEqual(m.top.seenEverywhere, "from the node entry")
+        end function
+
+        @it("skips null values")
+        function _()
+            m.assertFalse(m.top.hasNullField)
+        end function
+
+    end class
+
+    @SGNode("GlobalFieldsDefaultsExample")
+    @suite
+    class GlobalFieldsDefaultsTests extends rooibos.BaseTestSuite
+
+        @describe("node type without an entry")
+
+        @it("gets the * entries")
+        function _()
+            m.assertEqual(m.top.seenEverywhere, "from the default entry")
+        end function
+
+    end class
+end namespace

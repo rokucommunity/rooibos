@@ -30,6 +30,7 @@
         "ts-node/register"
     ],
     "rooibos": {
+        "globalFields": "globalFields.json",
         "showOnlyFailures": true,
         "catchCrashes": true,
         "colorizeOutput": true,

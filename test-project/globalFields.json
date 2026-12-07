@@ -1,0 +1,12 @@
+{
+    "*": {
+        "seededEverywhere": "from the default entry"
+    },
+    "GlobalFieldsExample": {
+        "seededUser": {
+            "name": "test user"
+        },
+        "seededEverywhere": "from the node entry",
+        "seededNull": null
+    }
+}

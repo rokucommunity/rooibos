@@ -4,6 +4,7 @@
     "createPackage": true,
     "outFile": "out/rooibos-device-test.zip",
     "rooibos": {
+        "globalFields": "globalFields.json",
         "showOnlyFailures": true,
         "catchCrashes": true,
         "colorizeOutput": true,
