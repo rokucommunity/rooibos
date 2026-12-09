@@ -6,6 +6,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [6.0.0-alpha.59](https://github.com/rokucommunity/rooibos/compare/6.0.0-alpha.58...v6.0.0-alpha.59) - 2026-12-09
+### Changed
+ - Updated to BSc and bslint v1.0.0-alpha.59 ([#488](https://github.com/rokucommunity/rooibos/pull/488))
+ - Merge master into v6 ([#487](https://github.com/rokucommunity/rooibos/pull/487))
+ - Security enhancements ([#467](https://github.com/rokucommunity/rooibos/pull/467), [#473](https://github.com/rokucommunity/rooibos/pull/473), [#480](https://github.com/rokucommunity/rooibos/pull/480))
+ - upgrade to [brighterscript@1.0.0-alpha.59](https://github.com/rokucommunity/brighterscript/blob/v1.0.0-alpha.59/CHANGELOG.md#100-alpha59---2026-12-09). Notable changes since 1.0.0-alpha.58:
+     - Update doc examples for v1 ([#2026](https://github.com/rokucommunity/brighterscript/pull/2026))
+     - Merge master into v1 ([#2025](https://github.com/rokucommunity/brighterscript/pull/2025))
+     - Walk interface method params so their types resolve ([#2024](https://github.com/rokucommunity/brighterscript/pull/2024))
+     - Support `typecast m.top as <type>` ([#2008](https://github.com/rokucommunity/brighterscript/pull/2008))
+     - Security enhancements ([#2012](https://github.com/rokucommunity/brighterscript/pull/2012))
+     - Allow calling locals typed as a resolved dynamic reference ([#2005](https://github.com/rokucommunity/brighterscript/pull/2005))
+     - Allow calling methods directly on integer literals (`12.toStr()`) ([#2002](https://github.com/rokucommunity/brighterscript/pull/2002))
+     - Keep .d.bs extension on imports in emitted typedefs ([#2004](https://github.com/rokucommunity/brighterscript/pull/2004))
+     - Scrape doc tables with bold headers, so AnimatedImage gets its fields ([#2000](https://github.com/rokucommunity/brighterscript/pull/2000))
+     - Keep pocket table indexes in step with AST edits made after validation ([#1998](https://github.com/rokucommunity/brighterscript/pull/1998))
+     - Merge master into v1: the docs website ([#1996](https://github.com/rokucommunity/brighterscript/pull/1996))
+     - Fix cross-scope callfunc args with custom types nested in unions and arrays ([#2023](https://github.com/rokucommunity/brighterscript/pull/2023))
+     - Fix v1 bsconfig.md deprecated options and links ([#2013](https://github.com/rokucommunity/brighterscript/pull/2013))
+ - upgrade to [@rokucommunity/bslint@1.0.0-alpha.59](https://github.com/rokucommunity/bslint/blob/v1.0.0-alpha.59/CHANGELOG.md#100-alpha59---2026-12-09). Notable changes since 1.0.0-alpha.58:
+     - Add prefer-dot-access rule ([#246](https://github.com/rokucommunity/bslint/pull/246))
+     - Upgrade to brighterscript@1.0.0-alpha.59 and merge master ([#252](https://github.com/rokucommunity/bslint/pull/252))
+     - Don't flag names declared with an alias statement ([#249](https://github.com/rokucommunity/bslint/pull/249))
+     - Security enhancements ([#243](https://github.com/rokucommunity/bslint/pull/243), [#248](https://github.com/rokucommunity/bslint/pull/248))
+     - fix(unused-variable): don't flag a reset in a loop branch that is read on a later pass ([#244](https://github.com/rokucommunity/bslint/pull/244))
+### Fixed
+ - Fix @SGNode suite nodes never being freed ([#469](https://github.com/rokucommunity/rooibos/pull/469))
+
+
+
 ## [6.0.0-alpha.58](https://github.com/rokucommunity/rooibos/compare/6.0.0-alpha.57...v6.0.0-alpha.58) - 2026-11-16
 ### Changed
  - Use the BrighterScript v1 position api instead of the deprecated location getters ([#464](https://github.com/rokucommunity/rooibos/pull/464))
