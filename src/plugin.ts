@@ -216,7 +216,7 @@ export class RooibosPlugin implements CompilerPlugin {
         //coverage must instrument the source as written, before bsc's own `prepareFile` rewrites it
         //(i.e. lowering a ternary assignment into an if/else statement)
         if (isBrsFile(event.file) && this.shouldAddCodeCoverageToFile(event.file)) {
-            this.codeCoverageProcessor.addCodeCoverage(event.file, event.editor);
+            this.codeCoverageProcessor.addCodeCoverage(event.program, event.file, event.editor);
         }
     }
 
@@ -239,7 +239,7 @@ export class RooibosPlugin implements CompilerPlugin {
                     if (hookName) {
                         const hookKey = group.testSuite.generatedNodeName + group.file.pkgPath + hookName.toLowerCase();
                         if (!modifiedHookFunctions.has(hookKey)) {
-                            group.modifyAssertionsForHook(hookName, noEarlyExit, event.editor as any, this.session.namespaceLookup, scope);
+                            group.modifyAssertionsForHook(event.program, hookName, noEarlyExit, event.editor as any, this.session.namespaceLookup, scope);
                             modifiedHookFunctions.add(hookKey);
                         }
                     }
@@ -247,7 +247,7 @@ export class RooibosPlugin implements CompilerPlugin {
                 for (let testCase of [...group.testCases].filter((tc) => tc.isIncluded)) {
                     let caseName = group.testSuite.generatedNodeName + group.file.pkgPath + testCase.funcName;
                     if (!modifiedTestCases.has(caseName)) {
-                        group.modifyAssertions(testCase, noEarlyExit, event.editor as any, this.session.namespaceLookup, scope);
+                        group.modifyAssertions(event.program, testCase, noEarlyExit, event.editor as any, this.session.namespaceLookup, scope);
                         modifiedTestCases.add(caseName);
                     }
 

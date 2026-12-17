@@ -1,7 +1,9 @@
 import { expect } from 'chai';
 import type { DottedGetExpression, FunctionStatement } from 'brighterscript';
-import { Parser } from 'brighterscript';
+import { BscFactory, Parser } from 'brighterscript';
 import { functionRequiresReturnValue, getAllDottedGetParts, getPathValuePartAsString, getRootObjectFromDottedGet, getStringPathFromDottedGet, sanitizeBsJsonString } from './Utils';
+
+const brs = new BscFactory().ast.brs;
 
 function parseExpression<T = DottedGetExpression>(text: string): T {
     const { statements } = Parser.parse(`value = ${text}`).ast;
@@ -58,21 +60,21 @@ describe('Utils', () => {
 
     describe('getStringPathFromDottedGet', () => {
         it('builds a string literal for a plain dotted path', () => {
-            const literal = getStringPathFromDottedGet(parseExpression('alpha.beta.gamma'));
+            const literal = getStringPathFromDottedGet(brs, parseExpression('alpha.beta.gamma'));
             expect(literal.tokens.value.text).to.equal('"alpha.beta.gamma"');
         });
 
         it('returns undefined when the chain contains a call', () => {
-            expect(getStringPathFromDottedGet(parseExpression('alpha.beta().gamma'))).to.be.undefined;
+            expect(getStringPathFromDottedGet(brs, parseExpression('alpha.beta().gamma'))).to.be.undefined;
         });
 
         it('uses the literal key of an indexed get', () => {
-            const literal = getStringPathFromDottedGet(parseExpression('alpha["key"].gamma'));
+            const literal = getStringPathFromDottedGet(brs, parseExpression('alpha["key"].gamma'));
             expect(literal.tokens.value.text).to.equal('"alpha.key.gamma"');
         });
 
         it('uses the variable name of an indexed get', () => {
-            const literal = getStringPathFromDottedGet(parseExpression('alpha[key].gamma'));
+            const literal = getStringPathFromDottedGet(brs, parseExpression('alpha[key].gamma'));
             expect(literal.tokens.value.text).to.equal('"alpha.key.gamma"');
         });
     });

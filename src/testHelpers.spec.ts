@@ -1,8 +1,8 @@
 import * as chai from 'chai';
 const expect = chai.expect;
 import type { TestCase } from './lib/rooibos/TestCase';
-import { FunctionStatement, Parser, standardizePath as s, util } from 'brighterscript';
-import type { BsDiagnostic, CodeDescription, DiagnosticRelatedInformation, DiagnosticSeverity, DiagnosticTag, ParseOptions } from 'brighterscript';
+import { Parser, standardizePath as s, util, isFunctionStatement } from 'brighterscript';
+import type { FunctionStatement, BsDiagnostic, CodeDescription, DiagnosticRelatedInformation, DiagnosticSeverity, DiagnosticTag, ParseOptions } from 'brighterscript';
 import type { Range } from 'vscode-languageserver';
 import * as fsExtra from 'fs-extra';
 import undent from 'undent';
@@ -154,7 +154,7 @@ export function expectTestFunctionContents(expectedContents: string, options?: T
 export function getFunctionContents(rawCode: string, functionName: RegExp | string) {
     const ast = getAstFromFileContents(rawCode);
     const funcStmt = ast.statements.find((stmt) => {
-        return stmt instanceof FunctionStatement && (typeof functionName === 'string' ? stmt.tokens.name.text === functionName : functionName.test(stmt.tokens.name.text));
+        return isFunctionStatement(stmt) && (typeof functionName === 'string' ? stmt.tokens.name.text === functionName : functionName.test(stmt.tokens.name.text));
     }) as FunctionStatement | undefined;
 
     const bodyRange = funcStmt ? util.getLocation(funcStmt.func.body)?.range : undefined;
@@ -175,6 +175,6 @@ export function normalizeGeneratedMockFunctionNames(text: string) {
 export function getFunctionAstNode(rawCode: string, functionName: RegExp | string) {
     const ast = getAstFromFileContents(rawCode);
     return ast.statements.find((stmt) => {
-        return stmt instanceof FunctionStatement && (typeof functionName === 'string' ? stmt.tokens.name.text === functionName : functionName.test(stmt.tokens.name.text));
+        return isFunctionStatement(stmt) && (typeof functionName === 'string' ? stmt.tokens.name.text === functionName : functionName.test(stmt.tokens.name.text));
     }) as FunctionStatement | undefined;
 }

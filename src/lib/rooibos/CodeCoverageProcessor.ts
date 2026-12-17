@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-var-requires */
 /* eslint-disable @typescript-eslint/no-unsafe-assignment */
-import { Parser, WalkMode, InternalWalkMode, createVisitor, isConditionalCompileStatement, isBlock, walkArray, isLiteralExpression, isNamespaceStatement, BinaryExpression, Block, createToken, TokenKind, GroupingExpression, isForStatement, isFunctionExpression, ParseMode, isFunctionStatement, isMethodStatement, isCallExpression, isVariableExpression, isIfStatement, isWhileStatement, isBinaryExpression, isGroupingExpression, isUnaryExpression, isDottedGetExpression, isIndexedGetExpression, isCallfuncExpression, isTernaryExpression, isNullCoalescingExpression, isArrayLiteralExpression, isAALiteralExpression, isAAMemberExpression, isStatement, isExpressionStatement, util } from 'brighterscript';
-import type { AssignmentStatement, AstNode, BrsFile, CallExpression, ConditionalCompileConstStatement, Editor, Expression, ExpressionStatement, FunctionExpression, FunctionStatement, IfStatement, Locatable, NamespaceStatement, Program, ProgramBuilder, Statement } from 'brighterscript';
+import { Parser, WalkMode, InternalWalkMode, createVisitor, isConditionalCompileStatement, isBlock, walkArray, isLiteralExpression, isNamespaceStatement, TokenKind, isForStatement, isFunctionExpression, ParseMode, isFunctionStatement, isMethodStatement, isCallExpression, isVariableExpression, isIfStatement, isWhileStatement, isBinaryExpression, isGroupingExpression, isUnaryExpression, isDottedGetExpression, isIndexedGetExpression, isCallfuncExpression, isTernaryExpression, isNullCoalescingExpression, isArrayLiteralExpression, isAALiteralExpression, isAAMemberExpression, isStatement, isExpressionStatement, util } from 'brighterscript';
+import type { AssignmentStatement, AstNode, BinaryExpression, Block, BrsFile, CallExpression, ConditionalCompileConstStatement, Editor, Expression, ExpressionStatement, FunctionExpression, FunctionStatement, IfStatement, Locatable, NamespaceStatement, Program, ProgramBuilder, Statement } from 'brighterscript';
 import type { RooibosConfig } from './RooibosConfig';
 import type { FileFactory } from './FileFactory';
 import * as fs from 'fs';
@@ -132,6 +132,7 @@ export class CodeCoverageProcessor {
     private processedFunctions: Set<FunctionExpression>;
     private addedStatements: Set<Statement>;
     private astEditor: Editor;
+    private brs: Program['factory']['ast']['brs'];
 
     private foundLines: Array<LineCoverage>;
     private foundFunctions: Array<FunctionCoverage>;
@@ -220,8 +221,9 @@ export class CodeCoverageProcessor {
         };
     }
 
-    public addCodeCoverage(file: BrsFile, astEditor: Editor) {
+    public addCodeCoverage(program: Program, file: BrsFile, astEditor: Editor) {
         if (this.config.codeCoverage) {
+            this.brs = program.factory.ast.brs;
             this.blockId = 0;
             this._processFile(file, astEditor);
             this.fileId++;
@@ -419,16 +421,16 @@ export class CodeCoverageProcessor {
                 } else if (wrapFits) {
                     this.addStatement(ifStatement, ifLine);
                     this.markLineReportedByIf(ifStatement);
-                    const conditionWrap = new BinaryExpression({
+                    const conditionWrap = this.brs.createBinaryExpression({
                         // Anchor to the if-statement's own range, NOT the condition's: other
                         // plugins (e.g. an is.* inliner) can graft replacement expressions into
                         // the condition that still carry ranges from a different source file,
                         // which would make this report a bogus line number.
-                        left: (Parser.parse(this.getReportLineHitFuncCallText(ifLine, ifStatement)).ast.statements[0] as ExpressionStatement).expression,
-                        operator: createToken(TokenKind.And),
-                        right: new GroupingExpression({
-                            leftParen: createToken(TokenKind.LeftParen),
-                            rightParen: createToken(TokenKind.RightParen),
+                        left: this.createReportLineCallExpression(ifLine, ifStatement),
+                        operator: this.brs.createToken(TokenKind.And),
+                        right: this.brs.createGroupingExpression({
+                            leftParen: this.brs.createToken(TokenKind.LeftParen),
+                            rightParen: this.brs.createToken(TokenKind.RightParen),
                             expression: ifStatement.condition
                         })
                     });
@@ -1413,7 +1415,7 @@ export class CodeCoverageProcessor {
             arms++;
             if (arms > this.maxChainArms) {
                 const rest = current.elseBranch;
-                this.astEditor.setProperty(current as any, 'elseBranch', new Block({ statements: [rest] }));
+                this.astEditor.setProperty(current as any, 'elseBranch', this.brs.createBlock({ statements: [rest] }));
                 return;
             }
             current = current.elseBranch;
@@ -1529,6 +1531,14 @@ export class CodeCoverageProcessor {
         // queued for insertion after the walk.
         this.ensureFunctionTracked(statement, ParseMode.BrighterScript);
         return `RBS_CC_${this.fileId}_reportLine(${lineNumber + 1})`;
+    }
+
+    private createReportLineCallExpression(lineNumber: number, statement: Statement) {
+        this.ensureFunctionTracked(statement, ParseMode.BrighterScript);
+        return this.brs.createCallExpression({
+            callee: this.brs.createVariableExpression({ name: `RBS_CC_${this.fileId}_reportLine` }),
+            args: [this.brs.createIntegerLiteral(String(lineNumber + 1))]
+        });
     }
 
     private getReportBranchHitFuncCallText(blockId: number, branchId: number, statement: Statement) {
