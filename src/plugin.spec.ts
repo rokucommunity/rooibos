@@ -1,4 +1,4 @@
-import type { BrsFile, CallExpression, MethodStatement, ClassStatement, ExpressionStatement, CallfuncExpression, FunctionStatement, DottedGetExpression, PrintStatement } from 'brighterscript';
+import type { BrsFile, CallExpression, MethodStatement, ClassStatement, ExpressionStatement, CallfuncExpression, FunctionStatement, DottedGetExpression } from 'brighterscript';
 import { Program, ProgramBuilder, util, standardizePath as s, Parser, SourceMapConsumer, Position, isMethodStatement, isDottedGetExpression, isCallfuncExpression, isFunctionStatement, isPrintStatement } from 'brighterscript';
 import { DiagnosticMessages } from 'brighterscript/dist/DiagnosticMessages';
 import { expect } from 'chai';
