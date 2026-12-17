@@ -1,5 +1,5 @@
-import type { BrsFile, CallExpression, MethodStatement, ClassStatement, ExpressionStatement } from 'brighterscript';
-import { CallfuncExpression, FunctionStatement, DottedGetExpression, Program, ProgramBuilder, util, standardizePath as s, PrintStatement, Parser, SourceMapConsumer, Position, isMethodStatement, isDottedGetExpression } from 'brighterscript';
+import type { BrsFile, CallExpression, MethodStatement, ClassStatement, ExpressionStatement, CallfuncExpression, FunctionStatement, DottedGetExpression, PrintStatement } from 'brighterscript';
+import { Program, ProgramBuilder, util, standardizePath as s, Parser, SourceMapConsumer, Position, isMethodStatement, isDottedGetExpression, isCallfuncExpression, isFunctionStatement, isPrintStatement } from 'brighterscript';
 import { DiagnosticMessages } from 'brighterscript/dist/DiagnosticMessages';
 import { expect } from 'chai';
 import { RooibosPlugin } from './plugin';
@@ -1342,7 +1342,7 @@ describe('RooibosPlugin', () => {
             //the AST should not have been permanently modified
             const statements = (file.parser.ast.statements[0] as FunctionStatement).func.body.statements;
             expect(statements).to.be.lengthOf(1);
-            expect(statements[0]).to.be.instanceof(PrintStatement);
+            expect(isPrintStatement(statements[0])).to.be.true;
         });
 
         it('adds launch hook to existing main function with different case', async () => {
@@ -1367,7 +1367,7 @@ describe('RooibosPlugin', () => {
             //the AST should not have been permanently modified
             const statements = (file.parser.ast.statements[0] as FunctionStatement).func.body.statements;
             expect(statements).to.be.lengthOf(1);
-            expect(statements[0]).to.be.instanceof(PrintStatement);
+            expect(isPrintStatement(statements[0])).to.be.true;
         });
 
 
@@ -1401,7 +1401,7 @@ describe('RooibosPlugin', () => {
             //the AST should not have been permanently modified
             const statements = (file.parser.ast.statements[0] as FunctionStatement).func.body.statements;
             expect(statements).to.be.lengthOf(1);
-            expect(statements[0]).to.be.instanceof(PrintStatement);
+            expect(isPrintStatement(statements[0])).to.be.true;
         });
 
         describe('expectCalled transpilation', () => {
@@ -2667,12 +2667,12 @@ describe('RooibosPlugin', () => {
 
                 const call1 = (testMethod.func.body.statements[1] as ExpressionStatement).expression as CallExpression;
                 expect(call1.args).to.be.lengthOf(1);
-                expect(call1.args[0]).to.be.instanceof(CallfuncExpression);
+                expect(isCallfuncExpression(call1.args[0])).to.be.true;
                 expect((call1.args[0] as CallfuncExpression).tokens.methodName.text).to.eql('getFunction');
 
                 const call2 = (testMethod.func.body.statements[2] as ExpressionStatement).expression as CallExpression;
                 expect(call2.args).to.be.lengthOf(1);
-                expect(call2.args[0]).to.be.instanceof(CallfuncExpression);
+                expect(isCallfuncExpression(call2.args[0])).to.be.true;
                 expect((call2.args[0] as CallfuncExpression).tokens.methodName.text).to.eql('getFunction');
 
             });
@@ -2708,7 +2708,7 @@ describe('RooibosPlugin', () => {
                 const call = (testMethod.func.body.statements[0] as ExpressionStatement).expression as CallExpression;
                 const arg0 = call.args[0] as DottedGetExpression;
                 expect(call.args).to.be.lengthOf(1);
-                expect(arg0).to.be.instanceof(DottedGetExpression);
+                expect(isDottedGetExpression(arg0)).to.be.true;
                 expect(arg0.tokens.name.text).to.eql('getFunctionField');
             });
 
@@ -4767,7 +4767,7 @@ function getTestFunctionContents(classNameOrOptions: string | { className?: stri
 function getFunctionContents(rawCode: string, functionName: RegExp | string) {
     const { ast } = Parser.parse(rawCode);
     const funcStmt = ast.statements.find(stmt => {
-        if (stmt instanceof FunctionStatement) {
+        if (isFunctionStatement(stmt)) {
             const funcName = stmt.tokens.name.text;
             return typeof functionName === 'string' ? funcName === functionName : functionName.test(funcName);
         }
