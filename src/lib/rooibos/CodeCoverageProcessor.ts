@@ -426,7 +426,7 @@ export class CodeCoverageProcessor {
                         // plugins (e.g. an is.* inliner) can graft replacement expressions into
                         // the condition that still carry ranges from a different source file,
                         // which would make this report a bogus line number.
-                        left: (Parser.parse(this.getReportLineHitFuncCallText(ifLine, ifStatement)).ast.statements[0] as ExpressionStatement).expression,
+                        left: this.createReportLineCallExpression(ifLine, ifStatement),
                         operator: this.brs.createToken(TokenKind.And),
                         right: this.brs.createGroupingExpression({
                             leftParen: this.brs.createToken(TokenKind.LeftParen),
@@ -1531,6 +1531,14 @@ export class CodeCoverageProcessor {
         // queued for insertion after the walk.
         this.ensureFunctionTracked(statement, ParseMode.BrighterScript);
         return `RBS_CC_${this.fileId}_reportLine(${lineNumber + 1})`;
+    }
+
+    private createReportLineCallExpression(lineNumber: number, statement: Statement) {
+        this.ensureFunctionTracked(statement, ParseMode.BrighterScript);
+        return this.brs.createCallExpression({
+            callee: this.brs.createVariableExpression({ name: `RBS_CC_${this.fileId}_reportLine` }),
+            args: [this.brs.createIntegerLiteral(String(lineNumber + 1))]
+        });
     }
 
     private getReportBranchHitFuncCallText(blockId: number, branchId: number, statement: Statement) {
