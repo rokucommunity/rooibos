@@ -1,5 +1,5 @@
-import type { Editor, CallExpression, DottedGetExpression, Expression, FunctionExpression, NamespaceContainer, Scope } from 'brighterscript';
-import { ArrayLiteralExpression, createInvalidLiteral, createStringLiteral, createToken, isDottedGetExpression, TokenKind, isFunctionExpression, Parser, ParseMode, util, createVisitor, isCallExpression, WalkMode, createVariableExpression, isCallfuncExpression, isVariableExpression, SymbolTypeFlag } from 'brighterscript';
+import type { Editor, CallExpression, DottedGetExpression, Expression, FunctionExpression, NamespaceContainer, Program, Scope } from 'brighterscript';
+import { isDottedGetExpression, TokenKind, isFunctionExpression, Parser, ParseMode, util, createVisitor, isCallExpression, WalkMode, isCallfuncExpression, isVariableExpression, SymbolTypeFlag } from 'brighterscript';
 import { diagnosticErrorProcessingFile } from '../utils/Diagnostics';
 import type { RooibosAnnotation } from './Annotation';
 import type { TestCase } from './TestCase';
@@ -8,6 +8,7 @@ import type { TestSuite } from './TestSuite';
 import { getAllDottedGetParts, getRootObjectFromDottedGet, getStringPathFromDottedGet, sanitizeBsJsonString } from './Utils';
 
 export class TestGroup extends TestBlock {
+    private brs: Program['factory']['ast']['brs'];
 
     constructor(testSuite: TestSuite, annotation: RooibosAnnotation) {
         super(annotation);
@@ -28,12 +29,14 @@ export class TestGroup extends TestBlock {
         this.hasAsyncTests ||= testCase.isAsync;
     }
 
-    public modifyAssertions(testCase: TestCase, noEarlyExit: boolean, editor: Editor, namespaceLookup: Map<string, NamespaceContainer>, scope: Scope) {
+    public modifyAssertions(program: Program, testCase: TestCase, noEarlyExit: boolean, editor: Editor, namespaceLookup: Map<string, NamespaceContainer>, scope: Scope) {
+        this.brs = program.factory.ast.brs;
         let func = this.testSuite.classStatement.methods.find((m) => m.tokens.name.text.toLowerCase() === testCase.funcName.toLowerCase());
         this.modifyAssertionsInFunction(func, noEarlyExit, editor, namespaceLookup, scope);
     }
 
-    public modifyAssertionsForHook(hookFuncName: string, noEarlyExit: boolean, editor: Editor, namespaceLookup: Map<string, NamespaceContainer>, scope: Scope) {
+    public modifyAssertionsForHook(program: Program, hookFuncName: string, noEarlyExit: boolean, editor: Editor, namespaceLookup: Map<string, NamespaceContainer>, scope: Scope) {
+        this.brs = program.factory.ast.brs;
         if (!hookFuncName) {
             return;
         }
@@ -148,83 +151,81 @@ export class TestGroup extends TestBlock {
                     let functionName = nameParts.join('_').toLowerCase();
                     editor.removeFromArray(callExpression.args, 0);
                     if (!isNotCalled && !isStubCall) {
-                        const expectedArgs = new ArrayLiteralExpression({
+                        const expectedArgs = this.brs.createArrayLiteralExpression({
                             elements: arg0.args,
-                            open: createToken(TokenKind.LeftSquareBracket),
-                            close: createToken(TokenKind.RightSquareBracket)
+                            open: this.brs.createToken(TokenKind.LeftSquareBracket),
+                            close: this.brs.createToken(TokenKind.RightSquareBracket)
                         });
                         editor.addToArray(callExpression.args, 0, expectedArgs);
                     }
-                    editor.addToArray(callExpression.args, 0, createInvalidLiteral());
-                    editor.addToArray(callExpression.args, 0, createInvalidLiteral());
-                    editor.addToArray(callExpression.args, 0, createStringLiteral(functionName));
-                    editor.addToArray(callExpression.args, 0, createVariableExpression(functionName));
+                    editor.addToArray(callExpression.args, 0, this.brs.createInvalidLiteral());
+                    editor.addToArray(callExpression.args, 0, this.brs.createInvalidLiteral());
+                    editor.addToArray(callExpression.args, 0, this.brs.createStringLiteral(functionName));
+                    editor.addToArray(callExpression.args, 0, this.brs.createVariableExpression({ name: functionName }));
                     this.testSuite.session.globalStubbedMethods.add(functionName);
                 } else {
                     let functionName = arg0.callee.tokens.name.text;
-                    let fullPath = getStringPathFromDottedGet(arg0.callee.obj as DottedGetExpression);
+                    let fullPath = getStringPathFromDottedGet(this.brs, arg0.callee.obj as DottedGetExpression);
                     editor.removeFromArray(callExpression.args, 0);
                     if (!isNotCalled && !isStubCall) {
-                        const expectedArgs = new ArrayLiteralExpression({
+                        const expectedArgs = this.brs.createArrayLiteralExpression({
                             elements: arg0.args,
-                            open: createToken(TokenKind.LeftSquareBracket),
-                            close: createToken(TokenKind.RightSquareBracket)
+                            open: this.brs.createToken(TokenKind.LeftSquareBracket),
+                            close: this.brs.createToken(TokenKind.RightSquareBracket)
                         });
                         editor.addToArray(callExpression.args, 0, expectedArgs);
                     }
-                    editor.addToArray(callExpression.args, 0, fullPath ?? createInvalidLiteral());
+                    editor.addToArray(callExpression.args, 0, fullPath ?? this.brs.createInvalidLiteral());
                     editor.addToArray(callExpression.args, 0, getRootObjectFromDottedGet(arg0.callee));
-                    editor.addToArray(callExpression.args, 0, createStringLiteral(functionName));
+                    editor.addToArray(callExpression.args, 0, this.brs.createStringLiteral(functionName));
                     editor.addToArray(callExpression.args, 0, arg0.callee.obj);
                 }
             }
         } else if (isDottedGetExpression(arg0)) {
             let functionName = arg0.tokens.name.text;
-            let fullPath = getStringPathFromDottedGet(arg0.obj as DottedGetExpression);
+            let fullPath = getStringPathFromDottedGet(this.brs, arg0.obj as DottedGetExpression);
             arg0 = callExpression.args[0] as DottedGetExpression;
             editor.removeFromArray(callExpression.args, 0);
             if (!isNotCalled && !isStubCall) {
-                editor.addToArray(callExpression.args, 0, createInvalidLiteral());
+                editor.addToArray(callExpression.args, 0, this.brs.createInvalidLiteral());
             }
-            editor.addToArray(callExpression.args, 0, fullPath ?? createInvalidLiteral());
+            editor.addToArray(callExpression.args, 0, fullPath ?? this.brs.createInvalidLiteral());
             editor.addToArray(callExpression.args, 0, getRootObjectFromDottedGet(arg0 as DottedGetExpression));
-            editor.addToArray(callExpression.args, 0, createStringLiteral(functionName));
+            editor.addToArray(callExpression.args, 0, this.brs.createStringLiteral(functionName));
             editor.addToArray(callExpression.args, 0, (arg0 as DottedGetExpression).obj);
         } else if (isCallfuncExpression(arg0)) {
             let functionName = arg0.tokens.methodName.text;
             editor.removeFromArray(callExpression.args, 0);
             if (isNotCalled || isStubCall) {
                 //TODO in future we can improve is notCalled to know which callFunc function it is
-                // const expectedArgs = new ArrayLiteralExpression([createStringLiteral(functionName)], createToken(TokenKind.LeftSquareBracket), createToken(TokenKind.RightSquareBracket));
-                // editor.addToArray(callExpression.args, 0, expectedArgs);
             } else {
-                const expectedArgs = new ArrayLiteralExpression({
-                    elements: [createStringLiteral(functionName), ...arg0.args],
-                    open: createToken(TokenKind.LeftSquareBracket),
-                    close: createToken(TokenKind.RightSquareBracket)
+                const expectedArgs = this.brs.createArrayLiteralExpression({
+                    elements: [this.brs.createStringLiteral(functionName), ...arg0.args],
+                    open: this.brs.createToken(TokenKind.LeftSquareBracket),
+                    close: this.brs.createToken(TokenKind.RightSquareBracket)
                 });
                 editor.addToArray(callExpression.args, 0, expectedArgs);
             }
-            let fullPath = getStringPathFromDottedGet(arg0.callee as DottedGetExpression);
-            editor.addToArray(callExpression.args, 0, fullPath ?? createInvalidLiteral());
+            let fullPath = getStringPathFromDottedGet(this.brs, arg0.callee as DottedGetExpression);
+            editor.addToArray(callExpression.args, 0, fullPath ?? this.brs.createInvalidLiteral());
             editor.addToArray(callExpression.args, 0, getRootObjectFromDottedGet(arg0.callee as DottedGetExpression));
-            editor.addToArray(callExpression.args, 0, createStringLiteral('callFunc'));
+            editor.addToArray(callExpression.args, 0, this.brs.createStringLiteral('callFunc'));
             editor.addToArray(callExpression.args, 0, arg0.callee);
         } else if (isCallExpression(arg0) && isVariableExpression(arg0.callee)) {
             let functionName = arg0.callee.getName(ParseMode.BrightScript);
             editor.removeFromArray(callExpression.args, 0);
             if (!isNotCalled && !isStubCall) {
-                const expectedArgs = new ArrayLiteralExpression({
+                const expectedArgs = this.brs.createArrayLiteralExpression({
                     elements: arg0.args,
-                    open: createToken(TokenKind.LeftSquareBracket),
-                    close: createToken(TokenKind.RightSquareBracket)
+                    open: this.brs.createToken(TokenKind.LeftSquareBracket),
+                    close: this.brs.createToken(TokenKind.RightSquareBracket)
                 });
                 editor.addToArray(callExpression.args, 0, expectedArgs);
             }
-            editor.addToArray(callExpression.args, 0, createInvalidLiteral());
-            editor.addToArray(callExpression.args, 0, createInvalidLiteral());
-            editor.addToArray(callExpression.args, 0, createStringLiteral(functionName));
-            editor.addToArray(callExpression.args, 0, createVariableExpression(functionName));
+            editor.addToArray(callExpression.args, 0, this.brs.createInvalidLiteral());
+            editor.addToArray(callExpression.args, 0, this.brs.createInvalidLiteral());
+            editor.addToArray(callExpression.args, 0, this.brs.createStringLiteral(functionName));
+            editor.addToArray(callExpression.args, 0, this.brs.createVariableExpression({ name: functionName }));
             this.testSuite.session.globalStubbedMethods.add(functionName);
         }
     }

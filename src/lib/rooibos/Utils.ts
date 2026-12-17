@@ -1,5 +1,5 @@
-import type { AnnotationExpression, ArrayLiteralExpression, BrsFile, BscType, BsDiagnosticInput, ClassStatement, Editor, Expression, FunctionStatement, MethodStatement, Statement } from 'brighterscript';
-import { createIdentifier, DottedGetExpression, TypeExpression, VariableExpression, ParseMode, Parser, SymbolTypeFlag, WalkMode, createStringLiteral, isAAMemberExpression, isAALiteralExpression, isArrayLiteralExpression, isCallExpression, isCallfuncExpression, isDottedGetExpression, isFunctionStatement, isIndexedGetExpression, isLiteralExpression, isVariableExpression, isVoidType, isXmlScope, isDynamicType, isEnumType, isNamespaceType, walkArray } from 'brighterscript';
+import type { AnnotationExpression, ArrayLiteralExpression, BrsFile, BscType, BsDiagnosticInput, ClassStatement, DottedGetExpression, Editor, Expression, FunctionStatement, MethodStatement, Program, Statement, VariableExpression } from 'brighterscript';
+import { ParseMode, Parser, SymbolTypeFlag, WalkMode, isAAMemberExpression, isAALiteralExpression, isArrayLiteralExpression, isCallExpression, isCallfuncExpression, isDottedGetExpression, isFunctionStatement, isIndexedGetExpression, isLiteralExpression, isVariableExpression, isVoidType, isXmlScope, isDynamicType, isEnumType, isNamespaceType, walkArray } from 'brighterscript';
 import { DiagnosticMessages } from 'brighterscript/dist/DiagnosticMessages';
 import type { CachedLookups } from 'brighterscript/dist/astUtils/CachedLookups';
 import { diagnosticCorruptTestProduced } from '../utils/Diagnostics';
@@ -106,7 +106,7 @@ export function getRootObjectFromDottedGet(value: DottedGetExpression) {
     return root;
 }
 
-export function getStringPathFromDottedGet(value: DottedGetExpression) {
+export function getStringPathFromDottedGet(brs: Program['factory']['ast']['brs'], value: DottedGetExpression) {
     // TODO - Similar function in utils
 
     let parts = [getPathValuePartAsString(value)];
@@ -120,7 +120,7 @@ export function getStringPathFromDottedGet(value: DottedGetExpression) {
         root = root.obj;
     }
     let joinedParts = parts.reverse().join('.');
-    return joinedParts === '' ? undefined : createStringLiteral(joinedParts);
+    return joinedParts === '' ? undefined : brs.createStringLiteral(joinedParts);
 }
 
 export function getPathValuePartAsString(expr: Expression) {
@@ -304,21 +304,21 @@ export function getMainFunctionStatement(file: BrsFile) {
 }
 
 
-export function getTypeExpressionFromBscType(type: BscType) {
+export function getTypeExpressionFromBscType(brs: Program['factory']['ast']['brs'], type: BscType) {
     // This should probably exist in brighterscript
     const typeName = type.toString();
     const typeParts = typeName.split('.');
     let i = 0;
-    let innerExpression: DottedGetExpression | VariableExpression;
+    let innerExpression: Expression;
     while (i < typeParts.length) {
         if (i === 0) {
-            innerExpression = new VariableExpression({ name: createIdentifier(typeParts[i]) });
+            innerExpression = brs.createVariableExpression({ name: typeParts[i] });
         } else {
-            innerExpression = new DottedGetExpression({ obj: innerExpression, name: createIdentifier(typeParts[i]) });
+            innerExpression = brs.createDottedGetExpression({ obj: innerExpression, name: brs.createIdentifier(typeParts[i]) });
         }
         i++;
     }
-    return new TypeExpression({
+    return brs.createTypeExpression({
         expression: innerExpression
     });
 }
