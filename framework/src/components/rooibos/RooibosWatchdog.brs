@@ -1,8 +1,7 @@
 ' Runs on its own thread so it keeps counting while the main or render thread is stuck.
 ' Test groups set `activity` when a test (or setup/tearDown) begins and ends. If one
 ' activity runs longer than `timeout` ms, the whole run is failed: the result and
-' shutdown lines the CLI waits for are printed, then the app is sent Home - or, where the
-' device refuses that, halted in the debugger.
+' shutdown lines the CLI waits for are printed, then an exception brings down the app.
 function init()
     m.top.functionName = "rooibosWatchdog_run"
 end function
@@ -66,18 +65,6 @@ function rooibosWatchdog_abort(name as string, timeout as integer, elapsed as in
     print "[Rooibos Result]: FAIL"
     print "[Rooibos Shutdown]"
 
-    ' the stuck thread can't exit the app itself, so go Home from here
-    ut = createObject("roUrlTransfer")
-    ut.SetUrl("http://localhost:8060/keypress/Home")
-    code = ut.PostFromString("")
-    if code = 200 then
-        return
-    end if
-
-    ' Many devices refuse ECP calls from apps (403). Rooibos only runs as a dev channel,
-    ' where STOP suspends every thread - so the stuck test stops running, and the debugger's
-    ' thread list shows exactly where it was stuck. An external Home (the CLI sends one)
-    ' still closes the app.
-    print "[Rooibos Timeout]: the device refused the Home keypress (HTTP " + code.toStr() + "), so stopping every thread instead. The 'Threads:' list below shows where the test was stuck."
-    stop
+    ' An uncaught exception on any thread brings down the whole app, stuck threads included
+    throw "[Rooibos Timeout]: '" + name + "' ran longer than the " + timeout.toStr() + "ms testTimeout"
 end function

@@ -59,8 +59,8 @@ export interface RooibosConfig {
      * Hard limit (in milliseconds) on how long any one test - including its beforeEach and
      * afterEach - or a group's setup/tearDown may run. A watchdog task on its own thread
      * tracks every test start and finish; if one runs past this limit it fails the whole run
-     * (prints `[Rooibos Result]: FAIL` and `[Rooibos Shutdown]`) and sends the app Home, even
-     * when the test has blocked the main or render thread. 0 (the default) turns it off.
+     * (prints `[Rooibos Result]: FAIL` and `[Rooibos Shutdown]`) and throws, bringing down
+     * the app, even when the test has blocked the main or render thread. 0 (the default) turns it off.
      */
     testTimeout?: number;
 }
