@@ -172,8 +172,7 @@ Here is the information converted into a Markdown table:
 | shutdownDelay?                  | number          | How long (in milliseconds) to sleep before exiting the app when `keepAppOpen` is false, to give the IO/telnet connection time to finish sending all the logs. The default is 400                    |
 | testsFilePattern?                  | string          | The pattern to use to find tests. This is a glob. The default is "**/*.spec.bs"                                                                                                                    |
 | tags?                              | string[]        | The tags listed here control what is run. You can use !tagname to indicate any tests/suites that are skipped. All other tags are ANDed. Tags on a suite or group apply to all of its tests. This is useful for running specific subsets of your suite. |
-| onlyTests?                         | string[]        | Only run tests whose full title (`<suite> <group> <test>`) matches at least one of these case-insensitive regular expressions. |
-| excludeTests?                      | string[]        | Skip tests whose full title (`<suite> <group> <test>`) matches any of these case-insensitive regular expressions. |
+| grep?                              | string[]        | Only run tests whose full title (`<suite> <group> <test>`) matches at least one of these case-insensitive regular expressions. Prefix a pattern with `!` to skip tests that match it. |
 | testSceneName                      | string          | Test scene to use for the test run. Provide a different name here if you need custom setup in your scene. You should extend or duplicate the RooibosScene component (found in RooibosScene.xml)    |
 | isGlobalMethodMockingEnabled       | boolean         | Default is false. Enables mocking and stubbing support for global and namespace functions                                                                                                          |
 | isGlobalMethodMockingEfficientMode | boolean         | default to true, when set causes rooibos to modify only those functions that were mocked or stubbed                                                                                                |
@@ -1029,18 +1028,18 @@ Pass `--host`, `--esn` or `--instance-url`, but only one of them. `ROKU_HOST` is
   - `--code-coverage` - turn code coverage on (or off with `--no-code-coverage`) for the CLI's build, overriding the `codeCoverage` setting in your bsconfig. Has no effect with `--no-build`, since the package is already built.
   - `--staging-dir` - path to the built package directory (staging output). With `--no-build` this is zipped and deployed as-is; otherwise it overrides where the build stages.
   - `--no-build` - skip the internal build and deploy an existing staging directory (from `--staging-dir` or the bsconfig). It must have been built with the rooibos plugin.
-  - `--only` (alias `--grep`) - only run tests whose full title (`<suite> <group> <test>`) matches one of the given case-insensitive regular expressions. Replaces `onlyTests` from your bsconfig.
-  - `--exclude` - skip tests whose full title matches any of the given case-insensitive regular expressions. Replaces `excludeTests` from your bsconfig.
-  - `--only-tags` - only run tests that have all of the given tags. Tags on a suite or group apply to its tests.
-  - `--exclude-tags` - skip tests that have any of the given tags. Together with `--only-tags`, replaces `tags` from your bsconfig.
+  - `--tags` - only run tests that have all of the given tags; prefix a tag with `!` to skip tests that have it. Tags on a suite or group apply to its tests. Replaces `tags` from your bsconfig.
+  - `--only` (alias `--grep`) - only run tests whose full title (`<suite> <group> <test>`) matches one of the given case-insensitive regular expressions; prefix a pattern with `!` to skip tests that match it. Replaces `grep` from your bsconfig.
 
-  The filter flags have no effect with `--no-build`, since filtering happens when the package is built.
+  The filter flags have no effect with `--no-build`, since filtering happens when the package is built. In bash, put `!` values in single quotes so the shell leaves them alone.
 
 ```bash
-# run everything except tests tagged "slow"
-npx rooibos --project bsconfig.json --exclude-tags slow
-# run only the login tests that are tagged "smoke", skipping the flaky ones
-npx rooibos --project bsconfig.json --only-tags smoke --only 'login' --exclude 'flaky'
+# run only the tests tagged "DeviceTests"
+npx rooibos --project bsconfig.json --tags DeviceTests
+# run everything except the tests tagged "DeviceTests"
+npx rooibos --project bsconfig.json --tags '!DeviceTests'
+# run the login tests, skipping the flaky ones
+npx rooibos --project bsconfig.json --only login '!flaky'
 ```
 
 Environment variables (`ROKU_HOST`, `ROKU_PASSWORD`, `ROKU_RCE_TOKEN`) can also be placed in a `.env` file in the directory you run the CLI from. Variables already set in the environment take precedence over the file.

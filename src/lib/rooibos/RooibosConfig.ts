@@ -42,14 +42,9 @@ export interface RooibosConfig {
     tags?: string[];
     /**
      * Only run tests whose full title ("<suite> <group> <test>") matches at least one of these
-     * case-insensitive regular expressions.
+     * case-insensitive regular expressions. Prefix a pattern with `!` to skip tests that match it.
      */
-    onlyTests?: string[];
-    /**
-     * Skip tests whose full title ("<suite> <group> <test>") matches any of these
-     * case-insensitive regular expressions.
-     */
-    excludeTests?: string[];
+    grep?: string[];
     catchCrashes?: boolean;
     colorizeOutput?: boolean;
     throwOnFailedAssertion?: boolean;
@@ -109,18 +104,4 @@ export function resolveCliRooibosConfig(bsconfigRooibos: RooibosConfig | undefin
         return undefined;
     }
     return normalizeCodeCoverage({ ...bsconfigRooibos, ...definedOverrides });
-}
-
-/**
- * Turns the CLI's test filter flags into rooibos config overrides. Tag flags become the
- * `tags` list (`!` marks an excluded tag); flags that weren't passed stay undefined so the
- * bsconfig values are kept.
- */
-export function cliTestFilters(args: { only?: string[]; exclude?: string[]; onlyTags?: string[]; excludeTags?: string[] }): Partial<RooibosConfig> {
-    const hasTags = args.onlyTags !== undefined || args.excludeTags !== undefined;
-    return {
-        onlyTests: args.only,
-        excludeTests: args.exclude,
-        tags: hasTags ? [...args.onlyTags ?? [], ...(args.excludeTags ?? []).map((tag) => `!${tag}`)] : undefined
-    };
 }
