@@ -3,6 +3,7 @@ import type { BrsFile, ClassStatement, FunctionStatement, NamespaceContainer, Pr
 import { isBrsFile, isCallExpression, isClassStatement, isVariableExpression, ParseMode, Parser, WalkMode } from 'brighterscript';
 import type { AstEditor } from 'brighterscript/dist/astUtils/AstEditor';
 import type { RooibosConfig } from './RooibosConfig';
+import { resolveTestTimeout } from './RooibosConfig';
 import { SessionInfo } from './RooibosSessionInfo';
 import { TestSuiteBuilder } from './TestSuiteBuilder';
 import type { FileFactory } from './FileFactory';
@@ -152,6 +153,7 @@ export class RooibosSession {
                         "throwOnFailedAssertion": ${this.config.throwOnFailedAssertion ? 'true' : 'false'}
                         "keepAppOpen": ${this.config.keepAppOpen === undefined || this.config.keepAppOpen ? 'true' : 'false'}
                         "shutdownDelay": ${this.config.shutdownDelay ?? 400}
+                        "testTimeout": ${resolveTestTimeout(this.config.testTimeout)}
                         "codeCoverage": ${this.config.codeCoverage ? 'true' : 'false'}
                     }
                 `).ast.statements[0]

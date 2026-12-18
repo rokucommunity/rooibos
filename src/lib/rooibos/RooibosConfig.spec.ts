@@ -1,6 +1,6 @@
 import { expect } from 'chai';
 import { RooibosPlugin } from '../../plugin';
-import { normalizeCodeCoverage, resolveCliRooibosConfig } from './RooibosConfig';
+import { normalizeCodeCoverage, resolveCliRooibosConfig, resolveTestTimeout } from './RooibosConfig';
 
 describe('RooibosConfig code coverage resolution', () => {
     let warnings: string[];
@@ -102,5 +102,35 @@ describe('RooibosConfig code coverage resolution', () => {
             expect(config.codeCoverage).to.be.true;
             expect(warnings).to.have.length(1);
         });
+    });
+});
+
+describe('resolveTestTimeout', () => {
+    it('keeps a positive whole number', () => {
+        expect(resolveTestTimeout(30000)).to.equal(30000);
+    });
+
+    it('floors a fractional value', () => {
+        expect(resolveTestTimeout(1500.9)).to.equal(1500);
+    });
+
+    it('accepts a numeric string', () => {
+        expect(resolveTestTimeout('2000')).to.equal(2000);
+    });
+
+    it('turns missing, zero, negative and non-numeric values off', () => {
+        for (const value of [undefined, null, 0, -5, 'abc', NaN, Infinity]) {
+            expect(resolveTestTimeout(value), String(value)).to.equal(0);
+        }
+    });
+});
+
+describe('resolveCliRooibosConfig testTimeout', () => {
+    it('lets --test-timeout override the bsconfig value', () => {
+        expect(resolveCliRooibosConfig({ testTimeout: 1000 }, { testTimeout: 5000 }).testTimeout).to.equal(5000);
+    });
+
+    it('keeps the bsconfig value when --test-timeout is not given', () => {
+        expect(resolveCliRooibosConfig({ testTimeout: 1000 }, { testTimeout: undefined }).testTimeout).to.equal(1000);
     });
 });

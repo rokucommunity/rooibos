@@ -1,0 +1,29 @@
+{
+    "//": "Watchdog fixture: A test blocks the main thread past testTimeout, then returns. The watchdog must fail the run (CLI exits 1). See 'npm run cli:device:watchdog-main-sleep'.",
+    "extends": "./bsconfig.device.json",
+    "outFile": "out/rooibos-watchdog-main-sleep.zip",
+    "files": [
+        "manifest",
+        "source/**/*.*",
+        "components/**/*.*",
+        {
+            "src": "../watchdog/MainThreadSleep.spec.bs",
+            "dest": "source/MainThreadSleep.spec.bs"
+        }
+    ],
+    "rooibos": {
+        "showOnlyFailures": false,
+        "catchCrashes": true,
+        "colorizeOutput": true,
+        "lineWidth": 70,
+        "failFast": false,
+        "sendHomeOnFinish": false,
+        "keepAppOpen": false,
+        "isGlobalMethodMockingEnabled": true,
+        "codeCoverage": false,
+        "reporters": [
+            "mocha"
+        ],
+        "testTimeout": 3000
+    }
+}
