@@ -2796,14 +2796,15 @@ namespace rooibos
             ' them leaves cycles on the main thread (and in this field) that keep the node alive
             groups = []
             for each group in m.groups
-                tests = []
+                ' not `tests` - bsc v0 won't allow a variable with the same name as a namespace, and projects often have a `tests` namespace
+                testResults = []
                 for each test in group.tests
-                    tests.push({ result: test.result.toData() })
+                    testResults.push({ result: test.result.toData() })
                 end for
                 groups.push({
                     stats: group.stats.toData()
                     hasFailures: group.hasFailures
-                    tests: tests
+                    tests: testResults
                 })
             end for
             m.testRunner.top.rooibosTestResult = {

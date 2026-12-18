@@ -1,0 +1,23 @@
+import "pkg:/source/rooibos/BaseTestSuite.bs"
+
+namespace tests
+    @SGNode("NodeExample")
+    @suite
+    class AsyncBeforeEachCrashTests extends rooibos.BaseTestSuite
+
+        '+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+        @describe("Crashes in beforeEach of Node tests")
+        '+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+
+        @beforeEach
+        function beforeEachCrash()
+            throw "some error in node beforeEach"
+        end function
+
+        @it("should count the crashed test in the totals")
+        function _()
+            m.assertTrue(true)
+        end function
+
+    end class
+end namespace

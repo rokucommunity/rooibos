@@ -1,0 +1,14 @@
+{
+    "//": "Device config whose only suite ends the app mid-run, so no [Rooibos Result] is printed. The CLI should exit 1. See 'npm run cli:device:app-exit'.",
+    "extends": "./bsconfig.device.json",
+    "outFile": "out/rooibos-app-exit-test.zip",
+    "files": [
+        "manifest",
+        "source/**/*.*",
+        "components/**/*.*",
+        {
+            "src": "../app-exit/AppExitsEarly.spec.bs",
+            "dest": "source/AppExitsEarly.spec.bs"
+        }
+    ]
+}

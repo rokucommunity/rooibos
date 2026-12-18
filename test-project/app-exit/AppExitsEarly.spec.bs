@@ -1,0 +1,21 @@
+import "pkg:/source/rooibos/BaseTestSuite.bs"
+
+' Only built by bsconfig.app-exit.json. Kills the app mid-run so no [Rooibos Result] line is
+' printed, which the CLI must report as a failed run.
+namespace tests
+    @only
+    @suite
+    class AppExitsEarlyTests extends rooibos.BaseTestSuite
+
+        '+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+        @describe("app exits before reporting")
+        '+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+
+        @it("ends the app mid-run")
+        function _()
+            print "[AppExitsEarly] ending the app before rooibos can report a result"
+            end
+        end function
+
+    end class
+end namespace
