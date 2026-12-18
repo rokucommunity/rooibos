@@ -18,6 +18,7 @@ export class SessionInfo {
     public groupsCount = 0;
     public includeTags: string[] = [];
     public excludeTags: string[] = [];
+    public grepPatterns: RegExp[] = [];
     constructor(public config: RooibosConfig) {
         for (let tag of config.tags ?? []) {
             if (tag.startsWith('!')) {
@@ -26,13 +27,16 @@ export class SessionInfo {
                 this.includeTags.push(tag);
             }
         }
+        for (let pattern of config.grep ?? []) {
+            this.grepPatterns.push(new RegExp(pattern, 'i'));
+        }
     }
 
     public updateTestSuites(testSuites: TestSuite[]) {
         //we can assume at this point that all suites coming in belong to same file
         //incase that is useful in future
         for (let testSuite of testSuites) {
-            if (testSuite.isValid && !this.isExcludedByTag(testSuite, false)) {
+            if (testSuite.isValid && !this.isSuiteFilteredOut(testSuite)) {
                 this.testSuites.set(testSuite.name, testSuite);
                 this.addTestSuiteToPath(testSuite);
 
@@ -59,7 +63,7 @@ export class SessionInfo {
         this.resetCounts();
         for (let testSuite of [...this.testSuites.values()]) {
             testSuite.isIncluded = false;
-            testSuite.isIgnored ||= this.isExcludedByTag(testSuite, false);
+            testSuite.isIgnored ||= this.isSuiteFilteredOut(testSuite);
 
             if (this.shouldRunSolo) {
                 if (!testSuite.isIgnored && (testSuite.isSolo || testSuite.hasSoloGroups || testSuite.hasSoloTests)) {
@@ -78,7 +82,7 @@ export class SessionInfo {
             }
             //'testSuite  ' + testSuite.name);
             for (let testGroup of testSuite.getTestGroups()) {
-                testGroup.isIgnored ||= testSuite.isIgnored || this.isExcludedByTag(testGroup, true);
+                testGroup.isIgnored ||= testSuite.isIgnored || this.isGroupFilteredOut(testSuite, testGroup);
                 testGroup.isIncluded = false;
 
                 if (this.shouldRunSolo) {
@@ -103,7 +107,7 @@ export class SessionInfo {
 
                     for (let testCase of testCases) {
                         testCase.isIncluded = false;
-                        testCase.isIgnored ||= testGroup.isIgnored || this.isExcludedByTag(testCase, true);
+                        testCase.isIgnored ||= testGroup.isIgnored || this.isTestCaseFilteredOut(testSuite, testGroup, testCase);
 
                         if (this.shouldRunSolo) {
                             if (!testCase.isIgnored) {
@@ -141,29 +145,48 @@ export class SessionInfo {
         this.testSuitesToRun.sort((a, b) => a.name.localeCompare(b.name));
     }
 
-    isExcludedByTag(item: TestCase | TestGroup | TestSuite, isParentIncluded) {
-        if (this.excludeTags.length > 0) {
-            for (let tag of this.excludeTags) {
-                if (item.annotation.tags.has(tag)) {
-                    return true;
-                }
-            }
+    private get hasFilters() {
+        return this.includeTags.length > 0 || this.excludeTags.length > 0 || this.grepPatterns.length > 0;
+    }
+
+    /**
+     * True when a test case is removed by the `tags` or `grep` filters. A test's tags are its own
+     * plus those of its group and suite, and `grep` matches against "<suite> <group> <test>".
+     */
+    public isTestCaseFilteredOut(testSuite: TestSuite, testGroup: TestGroup, testCase: TestCase) {
+        const tags = new Set<string>([...testSuite.annotation.tags, ...testGroup.annotation.tags, ...testCase.annotation.tags]);
+        if (this.excludeTags.some((tag) => tags.has(tag))) {
+            return true;
         }
-        if (this.includeTags.length > 0 && (item.annotation.tags.size > 0 || !isParentIncluded)) {
-            for (let tag of this.includeTags) {
-                if (!item.annotation.tags.has(tag)) {
-                    return true;
-                }
-            }
+        if (!this.includeTags.every((tag) => tags.has(tag))) {
+            return true;
+        }
+        if (this.grepPatterns.length > 0) {
+            const fullName = `${testSuite.name} ${testGroup.name} ${testCase.name}`;
+            return !this.grepPatterns.some((pattern) => pattern.test(fullName));
         }
         return false;
+    }
+
+    /**
+     * A group is filtered out when none of its tests pass the filters
+     */
+    public isGroupFilteredOut(testSuite: TestSuite, testGroup: TestGroup) {
+        return this.hasFilters && testGroup.testCases.every((testCase) => this.isTestCaseFilteredOut(testSuite, testGroup, testCase));
+    }
+
+    /**
+     * A suite is filtered out when none of its tests pass the filters
+     */
+    public isSuiteFilteredOut(testSuite: TestSuite) {
+        return this.hasFilters && testSuite.getTestGroups().every((testGroup) => this.isGroupFilteredOut(testSuite, testGroup));
     }
 
     private resetCounts() {
         this.shouldRunSolo = false;
 
         for (let testSuite of [...this.testSuites.values()]) {
-            if (testSuite.isValid && !this.isExcludedByTag(testSuite, false)) {
+            if (testSuite.isValid && !this.isSuiteFilteredOut(testSuite)) {
                 this.shouldRunSolo = this.shouldRunSolo || testSuite.isSolo || testSuite.hasSoloGroups || testSuite.hasSoloTests;
             }
         }

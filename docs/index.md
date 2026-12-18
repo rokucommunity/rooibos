@@ -171,7 +171,8 @@ Here is the information converted into a Markdown table:
 | keepAppOpen?                       | boolean         | When true, the app will remain open upon test completion. The default is true. Set false to return execution to Main                                                                               |
 | shutdownDelay?                  | number          | How long (in milliseconds) to sleep before exiting the app when `keepAppOpen` is false, to give the IO/telnet connection time to finish sending all the logs. The default is 400                    |
 | testsFilePattern?                  | string          | The pattern to use to find tests. This is a glob. The default is "**/*.spec.bs"                                                                                                                    |
-| tags?                              | string[]        | The tags listed here control what is run. You can use !tagname to indicate any tests/suites that are skipped. All other tags are ANDed. This is useful for running specific subsets of your suite. |
+| tags?                              | string[]        | The tags listed here control what is run. You can use !tagname to indicate any tests/suites that are skipped. All other tags are ANDed. Tags on a suite or group apply to all of its tests. This is useful for running specific subsets of your suite. |
+| grep?                              | string[]        | Only run tests whose full name (`<suite> <group> <test>`) matches at least one of these case-insensitive regular expressions. |
 | testSceneName                      | string          | Test scene to use for the test run. Provide a different name here if you need custom setup in your scene. You should extend or duplicate the RooibosScene component (found in RooibosScene.xml)    |
 | isGlobalMethodMockingEnabled       | boolean         | Default is false. Enables mocking and stubbing support for global and namespace functions                                                                                                          |
 | isGlobalMethodMockingEfficientMode | boolean         | default to true, when set causes rooibos to modify only those functions that were mocked or stubbed                                                                                                |
@@ -1027,6 +1028,15 @@ Pass `--host`, `--esn` or `--instance-url`, but only one of them. `ROKU_HOST` is
   - `--code-coverage` - turn code coverage on (or off with `--no-code-coverage`) for the CLI's build, overriding the `codeCoverage` setting in your bsconfig. Has no effect with `--no-build`, since the package is already built.
   - `--staging-dir` - path to the built package directory (staging output). With `--no-build` this is zipped and deployed as-is; otherwise it overrides where the build stages.
   - `--no-build` - skip the internal build and deploy an existing staging directory (from `--staging-dir` or the bsconfig). It must have been built with the rooibos plugin.
+  - `--tags` - only run tests that have all of the given tags; prefix a tag with `!` to skip tests that have it. Replaces `tags` from your bsconfig. Has no effect with `--no-build`.
+  - `--grep` (`-g`) - only run tests whose full name (`<suite> <group> <test>`) matches one of the given case-insensitive regular expressions. Replaces `grep` from your bsconfig. Has no effect with `--no-build`.
+
+```bash
+# run everything except tests tagged "slow" (quote ! tags so the shell leaves them alone)
+npx rooibos --project bsconfig.json --tags '!slow'
+# run only the login tests that are tagged "smoke"
+npx rooibos --project bsconfig.json --tags smoke --grep 'login'
+```
 
 Environment variables (`ROKU_HOST`, `ROKU_PASSWORD`, `ROKU_RCE_TOKEN`) can also be placed in a `.env` file in the directory you run the CLI from. Variables already set in the environment take precedence over the file.
 

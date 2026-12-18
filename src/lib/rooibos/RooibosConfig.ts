@@ -35,7 +35,16 @@ export interface RooibosConfig {
     port?: number;
     lineWidth?: number;
     includeFilters?: string[];
+    /**
+     * Only run tests with all of these tags. Prefix a tag with `!` to skip tests that have it.
+     * A test's tags include those of its group and suite.
+     */
     tags?: string[];
+    /**
+     * Only run tests whose full name ("<suite> <group> <test>") matches at least one of these
+     * case-insensitive regular expressions.
+     */
+    grep?: string[];
     catchCrashes?: boolean;
     colorizeOutput?: boolean;
     throwOnFailedAssertion?: boolean;

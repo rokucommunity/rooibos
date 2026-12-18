@@ -3019,6 +3019,85 @@ describe('RooibosPlugin', () => {
                 expect(plugin.session.sessionInfo.testSuitesToRun[0].name).to.equal('a');
             });
         });
+
+        describe('filters individual tests by tag and name', () => {
+            let testSource = `
+                @suite("a")
+                class ATest extends rooibos.BaseTestSuite
+                    @describe("groupA")
+                    @it("is test1")
+                    function t1()
+                    end function
+
+                    @tags("fail")
+                    @it("is test2")
+                    function t2()
+                    end function
+
+                    @tags("fail")
+                    @describe("groupB")
+                    @it("is test3")
+                    function t3()
+                    end function
+                end class
+                @suite("b")
+                class BTest extends rooibos.BaseTestSuite
+                    @describe("groupC")
+                    @it("is test4")
+                    function t4()
+                    end function
+                end class
+            `;
+
+            beforeEach(() => {
+                setupProgram({
+                    rootDir: _rootDir,
+                    stagingFolderPath: _stagingFolderPath
+                });
+            });
+
+            afterEach(() => {
+                destroyProgram();
+            });
+
+            async function getIncludedTestNames(filters: { includeTags?: string[]; excludeTags?: string[]; grep?: string[] }) {
+                const sessionInfo = plugin.session.sessionInfo;
+                sessionInfo.includeTags = filters.includeTags ?? [];
+                sessionInfo.excludeTags = filters.excludeTags ?? [];
+                sessionInfo.grepPatterns = (filters.grep ?? []).map((pattern) => new RegExp(pattern, 'i'));
+                program.setFile('source/test.spec.bs', testSource);
+                program.validate();
+                await builder.transpile();
+                const names: string[] = [];
+                for (const suite of sessionInfo.testSuitesToRun) {
+                    for (const group of suite.getTestGroups()) {
+                        for (const testCase of group.testCases) {
+                            if (testCase.isIncluded && !testCase.isIgnored) {
+                                names.push(testCase.name);
+                            }
+                        }
+                    }
+                }
+                return names.sort();
+            }
+
+            it('includes tagged tests in untagged suites, inheriting group tags', async () => {
+                expect(await getIncludedTestNames({ includeTags: ['fail'] })).to.eql(['is test2', 'is test3']);
+            });
+
+            it('excludes tagged tests and keeps the rest', async () => {
+                expect(await getIncludedTestNames({ excludeTags: ['fail'] })).to.eql(['is test1', 'is test4']);
+            });
+
+            it('filters by full test name', async () => {
+                expect(await getIncludedTestNames({ grep: ['^a groupA'] })).to.eql(['is test1', 'is test2']);
+                expect(await getIncludedTestNames({ grep: ['TEST4', 'test3'] })).to.eql(['is test3', 'is test4']);
+            });
+
+            it('combines tags and name filters', async () => {
+                expect(await getIncludedTestNames({ includeTags: ['fail'], grep: ['groupB'] })).to.eql(['is test3']);
+            });
+        });
     });
 
     describe('@params', () => {
