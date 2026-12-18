@@ -1,6 +1,7 @@
 import "pkg:/source/rooibos/BaseTestSuite.bs"
 
 namespace tests
+    @tags("expected-failure")
     @suite
     @async(1000)
     class SuiteTimeoutTests extends rooibos.BaseTestSuite

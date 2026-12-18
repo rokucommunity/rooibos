@@ -1,0 +1,20 @@
+name: on-device-tests
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+
+jobs:
+  on-device-tests:
+    runs-on: [self-hosted, roku-latest, enabled]
+    # runs the test-project three times; cap it so a wedged device can't hold a runner for long
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@master
+      - uses: actions/setup-node@master
+        with:
+          node-version: "18.20.4"
+      - run: npm ci
+      - run: npm run build
+      - run: npm run test:device

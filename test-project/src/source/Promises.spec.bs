@@ -9,6 +9,7 @@ namespace tests
         @describe("tests that should fail")
         '+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 
+        @tags("expected-failure")
         @it("fail the test as the returned to the test promise that will reject")
         function _()
             return toPromiseWithDelay(0.001, false, false)
@@ -52,16 +53,19 @@ namespace tests
         '+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 
         @async(100)
+        @tags("expected-failure")
         @it("async test that times out")
         function _()
         end function
 
         @async(100)
+        @tags("expected-failure")
         @it("async test that times out due to promise not resolving")
         function _()
             return rooibos.promises.create()
         end function
 
+        @tags("expected-failure")
         @it("fail the test as the returned to the test promise that will reject with a exception object")
         function _()
             try

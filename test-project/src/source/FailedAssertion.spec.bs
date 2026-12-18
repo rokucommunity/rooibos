@@ -3,6 +3,7 @@ import "pkg:/source/rooibos/BaseTestSuite.bs"
 namespace tests
 
     @noEarlyExit
+    @tags("expected-failure")
     @suite("Rooibos failed assertion tests")
     class FailedAssertionTests extends rooibos.BaseTestSuite
 

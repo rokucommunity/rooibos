@@ -58,6 +58,7 @@ namespace tests
         '+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 
         @async
+        @tags("expected-failure")
         @it("should capture the crash and fail")
         function _()
             throw "some error in node tests"
