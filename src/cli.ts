@@ -251,11 +251,14 @@ async function main() {
         process.exit(currentErrorCode);
     }
 
-    let compileFailureExitPromise: Promise<void> | undefined;
     /** The new package failed to compile on the device: report it and fail the run. */
     function failCompile(delayMs: number) {
+        if (compileFailed) {
+            // already on the way out; diagnostics that arrive meanwhile are still printed
+            return;
+        }
         compileFailed = true;
-        compileFailureExitPromise ??= new Promise<void>((resolve) => {
+        new Promise<void>((resolve) => {
             setTimeout(resolve, delayMs);
         }).then(async () => {
             console.error('[rooibos] the package failed to compile on the device - failing the run');
