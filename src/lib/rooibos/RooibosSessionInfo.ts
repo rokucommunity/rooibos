@@ -28,8 +28,13 @@ export class SessionInfo {
                 this.includeTags.push(tag);
             }
         }
-        this.onlyTestPatterns = (config.onlyTests ?? []).map((pattern) => new RegExp(pattern, 'i'));
-        this.excludeTestPatterns = (config.excludeTests ?? []).map((pattern) => new RegExp(pattern, 'i'));
+        for (let pattern of config.grep ?? []) {
+            if (pattern.startsWith('!')) {
+                this.excludeTestPatterns.push(new RegExp(pattern.substr(1), 'i'));
+            } else {
+                this.onlyTestPatterns.push(new RegExp(pattern, 'i'));
+            }
+        }
     }
 
     public updateTestSuites(testSuites: TestSuite[]) {
@@ -150,9 +155,8 @@ export class SessionInfo {
     }
 
     /**
-     * True when a test case is removed by the `tags`, `onlyTests` or `excludeTests` filters. A test's
-     * tags are its own plus those of its group and suite, and the title patterns match against
-     * "<suite> <group> <test>".
+     * True when a test case is removed by the `tags` or `grep` filters. A test's tags are its own
+     * plus those of its group and suite, and `grep` matches against "<suite> <group> <test>".
      */
     public isTestCaseFilteredOut(testSuite: TestSuite, testGroup: TestGroup, testCase: TestCase) {
         const tags = new Set<string>([...testSuite.annotation.tags, ...testGroup.annotation.tags, ...testCase.annotation.tags]);

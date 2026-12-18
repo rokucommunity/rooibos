@@ -1,6 +1,6 @@
 import { expect } from 'chai';
 import { SessionInfo } from './RooibosSessionInfo';
-import { cliTestFilters, resolveCliRooibosConfig } from './RooibosConfig';
+import { resolveCliRooibosConfig } from './RooibosConfig';
 
 describe('SessionInfo filters', () => {
     it('splits tags into include and exclude lists', () => {
@@ -9,31 +9,23 @@ describe('SessionInfo filters', () => {
         expect(sessionInfo.excludeTags).to.eql(['two']);
     });
 
-    it('compiles title patterns as case-insensitive regexes', () => {
-        const sessionInfo = new SessionInfo({ onlyTests: ['^suite group', 'Login'], excludeTests: ['Flaky'] });
+    it('splits grep into case-insensitive include and exclude patterns', () => {
+        const sessionInfo = new SessionInfo({ grep: ['^suite group', 'Login', '!Flaky'] });
         expect(sessionInfo.onlyTestPatterns.map((pattern) => pattern.test('SUITE GROUP test'))).to.eql([true, false]);
         expect(sessionInfo.onlyTestPatterns[1].test('the login test')).to.be.true;
+        expect(sessionInfo.excludeTestPatterns).to.have.length(1);
         expect(sessionInfo.excludeTestPatterns[0].test('a flaky test')).to.be.true;
     });
-});
 
-describe('cliTestFilters', () => {
-    it('leaves everything undefined when no flags are passed', () => {
-        expect(cliTestFilters({})).to.eql({ onlyTests: undefined, excludeTests: undefined, tags: undefined });
-    });
-
-    it('turns tag flags into a tags list with ! for excluded tags', () => {
-        expect(cliTestFilters({ onlyTags: ['a', 'b'], excludeTags: ['c'] }).tags).to.eql(['a', 'b', '!c']);
-        expect(cliTestFilters({ excludeTags: ['c'] }).tags).to.eql(['!c']);
-    });
-
-    it('overrides the bsconfig values only for flags that were passed', () => {
-        const config = resolveCliRooibosConfig(
-            { tags: ['a'], onlyTests: ['x'], excludeTests: ['z'] },
-            cliTestFilters({ excludeTags: ['b'], only: ['y'] })
-        );
+    it('takes CLI tags and grep over the bsconfig values', () => {
+        const config = resolveCliRooibosConfig({ tags: ['a'], grep: ['x'] }, { tags: ['!b'], grep: ['y'] });
         expect(config.tags).to.eql(['!b']);
-        expect(config.onlyTests).to.eql(['y']);
-        expect(config.excludeTests).to.eql(['z']);
+        expect(config.grep).to.eql(['y']);
+    });
+
+    it('keeps the bsconfig values when the CLI flags are not passed', () => {
+        const config = resolveCliRooibosConfig({ tags: ['a'], grep: ['x'] }, { tags: undefined, grep: undefined });
+        expect(config.tags).to.eql(['a']);
+        expect(config.grep).to.eql(['x']);
     });
 });
