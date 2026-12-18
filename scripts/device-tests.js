@@ -48,12 +48,12 @@ async function main() {
         }
     }
 
-    const passing = await runCli('expected to pass', ['--exclude-tags', TAG]);
+    const passing = await runCli('expected to pass', ['--tags', `!${TAG}`]);
     check(passing.exitCode === 0, `expected-to-pass run exited with ${passing.exitCode}`);
     check(passing.passed > 0, 'expected-to-pass run passed no tests');
     check(passing.failed === 0, `expected-to-pass run had ${passing.failed} failing tests`);
 
-    const failing = await runCli('expected to fail', ['--only-tags', TAG]);
+    const failing = await runCli('expected to fail', ['--tags', TAG]);
     check(failing.exitCode !== 0, 'expected-to-fail run exited with 0');
     check(failing.failed > 0, 'expected-to-fail run failed no tests');
     check(failing.passed === 0, `expected-to-fail run had ${failing.passed} passing tests`);
