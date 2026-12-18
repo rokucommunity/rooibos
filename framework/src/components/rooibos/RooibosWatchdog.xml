@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component name="RooibosWatchdog"
+           extends="Task"
+>
+    <script type="text/brightscript" uri="RooibosWatchdog.brs" />
+
+    <interface>
+        <!-- how long (ms) one activity may run before the whole run is failed -->
+        <field id="timeout" type="integer" value="0" />
+        <!-- { state: "begin", name: "<what is running>" } or { state: "end" } -->
+        <field id="activity" type="assocarray" alwaysNotify="true" />
+    </interface>
+</component>

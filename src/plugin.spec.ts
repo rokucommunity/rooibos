@@ -4082,6 +4082,7 @@ describe('RooibosPlugin', () => {
                     "throwOnFailedAssertion": false
                     "keepAppOpen": true
                     "shutdownDelay": 400
+                    "testTimeout": 0
                     "codeCoverage": false
                 }
             `);
@@ -4142,6 +4143,7 @@ describe('RooibosPlugin', () => {
                         "throwOnFailedAssertion": false
                         "keepAppOpen": true
                         "shutdownDelay": 400
+                        "testTimeout": 0
                         "codeCoverage": false
                     }
                 `;
@@ -4178,6 +4180,56 @@ describe('RooibosPlugin', () => {
             );
 
             expect(runtimeConfigContents).to.include(`"shutdownDelay": 1500`);
+
+            destroyProgram();
+        });
+
+        it('supports a custom testTimeout', async () => {
+            setupProgram({
+                rootDir: _rootDir,
+                stagingFolderPath: _stagingFolderPath,
+                stagingDir: _stagingFolderPath,
+                rooibos: {
+                    testTimeout: 30000
+                }
+            });
+
+            program.validate();
+            expect(program.getDiagnostics()).to.be.empty;
+
+            await builder.transpile();
+
+            const runtimeConfigContents = getFunctionContents(
+                getContents('source/rooibos/RuntimeConfig.brs'),
+                /^__rooibos_RuntimeConfig_method_getRuntimeConfig$/
+            );
+
+            expect(runtimeConfigContents).to.include(`"testTimeout": 30000`);
+
+            destroyProgram();
+        });
+
+        it('emits testTimeout 0 for an invalid value', async () => {
+            setupProgram({
+                rootDir: _rootDir,
+                stagingFolderPath: _stagingFolderPath,
+                stagingDir: _stagingFolderPath,
+                rooibos: {
+                    testTimeout: -1
+                }
+            });
+
+            program.validate();
+            expect(program.getDiagnostics()).to.be.empty;
+
+            await builder.transpile();
+
+            const runtimeConfigContents = getFunctionContents(
+                getContents('source/rooibos/RuntimeConfig.brs'),
+                /^__rooibos_RuntimeConfig_method_getRuntimeConfig$/
+            );
+
+            expect(runtimeConfigContents).to.include(`"testTimeout": 0`);
 
             destroyProgram();
         });

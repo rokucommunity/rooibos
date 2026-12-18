@@ -54,6 +54,27 @@ export interface RooibosConfig {
      * to give the IO/telnet connection time to finish sending all the logs. Defaults to 400.
      */
     shutdownDelay?: number;
+
+    /**
+     * Hard limit (in milliseconds) on how long any one test - including its beforeEach and
+     * afterEach - or a group's setup/tearDown may run. A watchdog task on its own thread
+     * tracks every test start and finish; if one runs past this limit it fails the whole run
+     * (prints `[Rooibos Result]: FAIL` and `[Rooibos Shutdown]`) and sends the app Home, even
+     * when the test has blocked the main or render thread. 0 (the default) turns it off.
+     */
+    testTimeout?: number;
+}
+
+/**
+ * The `testTimeout` to emit into the generated RuntimeConfig: a whole number of
+ * milliseconds, or 0 (off) for anything missing, negative or not a number.
+ */
+export function resolveTestTimeout(value: unknown): number {
+    const num = Number(value);
+    if (!Number.isFinite(num) || num <= 0) {
+        return 0;
+    }
+    return Math.floor(num);
 }
 
 /**
