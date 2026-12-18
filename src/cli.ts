@@ -9,7 +9,7 @@ import * as fs from 'fs';
 import * as fsExtra from 'fs-extra';
 import * as path from 'path';
 import type { CoverageMap as CoverageModelJson } from './lib/rooibos/CodeCoverageProcessor';
-import { resolveCliRooibosConfig } from './lib/rooibos/RooibosConfig';
+import { cliTestFilters, resolveCliRooibosConfig } from './lib/rooibos/RooibosConfig';
 import { resolveCliDevice } from './lib/rooibos/resolveCliDevice';
 import type { ResolvedCliDevice } from './lib/rooibos/resolveCliDevice';
 import { loadCoverageModel, writeCoverageReportsFromCounts } from './lib/rooibos/CoverageReporter';
@@ -58,8 +58,10 @@ let options = yargs
     .option('code-coverage', { type: 'boolean', description: 'Turn code coverage on (or off with --no-code-coverage) for the CLI\'s build, overriding the rooibos block of the bsconfig. Has no effect with --no-build.' })
     .option('staging-dir', { type: 'string', description: 'Path to the built package directory (staging output). With --no-build this is zipped and deployed as-is; otherwise it overrides where the build stages. Coverage models are read from here.' })
     .option('build', { type: 'boolean', default: true, description: 'Pass --no-build to skip the internal bsc build and deploy an existing staging directory (from --staging-dir or the bsconfig). Assumes it was built with the rooibos plugin so coverage helpers are present.' })
-    .option('tags', { type: 'array', string: true, description: 'Only run tests that have all of these tags; prefix a tag with ! to skip tests that have it (e.g. --tags slow !flaky). Tags on a suite or group apply to its tests. Replaces the bsconfig rooibos.tags. Has no effect with --no-build.' })
-    .option('grep', { type: 'array', string: true, alias: 'g', description: 'Only run tests whose full name ("<suite> <group> <test>") matches one of these case-insensitive regular expressions. Replaces the bsconfig rooibos.grep. Has no effect with --no-build.' })
+    .option('only', { type: 'array', string: true, alias: 'grep', description: 'Only run tests whose full title ("<suite> <group> <test>") matches one of these case-insensitive regular expressions. Replaces the bsconfig rooibos.onlyTests. Has no effect with --no-build.' })
+    .option('exclude', { type: 'array', string: true, description: 'Skip tests whose full title ("<suite> <group> <test>") matches any of these case-insensitive regular expressions. Replaces the bsconfig rooibos.excludeTests. Has no effect with --no-build.' })
+    .option('only-tags', { type: 'array', string: true, description: 'Only run tests that have all of these tags. Tags on a suite or group apply to its tests. With --exclude-tags, replaces the bsconfig rooibos.tags. Has no effect with --no-build.' })
+    .option('exclude-tags', { type: 'array', string: true, description: 'Skip tests that have any of these tags. Tags on a suite or group apply to its tests. With --only-tags, replaces the bsconfig rooibos.tags. Has no effect with --no-build.' })
     .check((argv) => {
         password = argv.password ?? process.env.ROKU_PASSWORD;
         if (!password) {
@@ -90,14 +92,13 @@ async function main() {
 
     const rooibosConfig = resolveCliRooibosConfig((rawConfig as any).rooibos, {
         codeCoverage: options['code-coverage'],
-        tags: options.tags,
-        grep: options.grep
+        ...cliTestFilters({ only: options.only, exclude: options.exclude, onlyTags: options['only-tags'], excludeTags: options['exclude-tags'] })
     });
     if (options['code-coverage'] !== undefined && options.build === false) {
         console.warn('[rooibos] --code-coverage/--no-code-coverage has no effect with --no-build: the existing package was already built, so its coverage setting is whatever it was built with');
     }
-    if ((options.tags !== undefined || options.grep !== undefined) && options.build === false) {
-        console.warn('[rooibos] --tags/--grep have no effect with --no-build: test filtering happens when the package is built');
+    if ([options.only, options.exclude, options['only-tags'], options['exclude-tags']].some((x) => x !== undefined) && options.build === false) {
+        console.warn('[rooibos] --only/--exclude/--only-tags/--exclude-tags have no effect with --no-build: test filtering happens when the package is built');
     }
 
     const { device, label: deviceLabel } = target;
@@ -158,7 +159,7 @@ async function main() {
         const builder = new ProgramBuilder();
         builder.logger.logLevel = logLevel;
         // --staging-dir (if given) flows into bsc as its stagingDir via the spread
-        const { token: _token, esn: _esn, 'instance-url': _instanceUrlKebab, instanceUrl: _instanceUrl, tags: _tags, grep: _grep, g: _g, ...buildOptions } = options;
+        const { token: _token, esn: _esn, 'instance-url': _instanceUrlKebab, instanceUrl: _instanceUrl, only: _only, grep: _grep, exclude: _exclude, 'only-tags': _onlyTagsKebab, onlyTags: _onlyTags, 'exclude-tags': _excludeTagsKebab, excludeTags: _excludeTags, ...buildOptions } = options;
         await builder.run(<any>{
             ...buildOptions,
             ...(rooibosConfig ? { rooibos: rooibosConfig } : {}),

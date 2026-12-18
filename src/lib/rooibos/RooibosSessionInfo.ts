@@ -18,7 +18,8 @@ export class SessionInfo {
     public groupsCount = 0;
     public includeTags: string[] = [];
     public excludeTags: string[] = [];
-    public grepPatterns: RegExp[] = [];
+    public onlyTestPatterns: RegExp[] = [];
+    public excludeTestPatterns: RegExp[] = [];
     constructor(public config: RooibosConfig) {
         for (let tag of config.tags ?? []) {
             if (tag.startsWith('!')) {
@@ -27,9 +28,8 @@ export class SessionInfo {
                 this.includeTags.push(tag);
             }
         }
-        for (let pattern of config.grep ?? []) {
-            this.grepPatterns.push(new RegExp(pattern, 'i'));
-        }
+        this.onlyTestPatterns = (config.onlyTests ?? []).map((pattern) => new RegExp(pattern, 'i'));
+        this.excludeTestPatterns = (config.excludeTests ?? []).map((pattern) => new RegExp(pattern, 'i'));
     }
 
     public updateTestSuites(testSuites: TestSuite[]) {
@@ -146,12 +146,13 @@ export class SessionInfo {
     }
 
     private get hasFilters() {
-        return this.includeTags.length > 0 || this.excludeTags.length > 0 || this.grepPatterns.length > 0;
+        return this.includeTags.length > 0 || this.excludeTags.length > 0 || this.onlyTestPatterns.length > 0 || this.excludeTestPatterns.length > 0;
     }
 
     /**
-     * True when a test case is removed by the `tags` or `grep` filters. A test's tags are its own
-     * plus those of its group and suite, and `grep` matches against "<suite> <group> <test>".
+     * True when a test case is removed by the `tags`, `onlyTests` or `excludeTests` filters. A test's
+     * tags are its own plus those of its group and suite, and the title patterns match against
+     * "<suite> <group> <test>".
      */
     public isTestCaseFilteredOut(testSuite: TestSuite, testGroup: TestGroup, testCase: TestCase) {
         const tags = new Set<string>([...testSuite.annotation.tags, ...testGroup.annotation.tags, ...testCase.annotation.tags]);
@@ -161,9 +162,12 @@ export class SessionInfo {
         if (!this.includeTags.every((tag) => tags.has(tag))) {
             return true;
         }
-        if (this.grepPatterns.length > 0) {
-            const fullName = `${testSuite.name} ${testGroup.name} ${testCase.name}`;
-            return !this.grepPatterns.some((pattern) => pattern.test(fullName));
+        const fullName = `${testSuite.name} ${testGroup.name} ${testCase.name}`;
+        if (this.excludeTestPatterns.some((pattern) => pattern.test(fullName))) {
+            return true;
+        }
+        if (this.onlyTestPatterns.length > 0 && !this.onlyTestPatterns.some((pattern) => pattern.test(fullName))) {
+            return true;
         }
         return false;
     }

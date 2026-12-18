@@ -3060,11 +3060,12 @@ describe('RooibosPlugin', () => {
                 destroyProgram();
             });
 
-            async function getIncludedTestNames(filters: { includeTags?: string[]; excludeTags?: string[]; grep?: string[] }) {
+            async function getIncludedTestNames(filters: { includeTags?: string[]; excludeTags?: string[]; onlyTests?: string[]; excludeTests?: string[] }) {
                 const sessionInfo = plugin.session.sessionInfo;
                 sessionInfo.includeTags = filters.includeTags ?? [];
                 sessionInfo.excludeTags = filters.excludeTags ?? [];
-                sessionInfo.grepPatterns = (filters.grep ?? []).map((pattern) => new RegExp(pattern, 'i'));
+                sessionInfo.onlyTestPatterns = (filters.onlyTests ?? []).map((pattern) => new RegExp(pattern, 'i'));
+                sessionInfo.excludeTestPatterns = (filters.excludeTests ?? []).map((pattern) => new RegExp(pattern, 'i'));
                 program.setFile('source/test.spec.bs', testSource);
                 program.validate();
                 await builder.transpile();
@@ -3090,12 +3091,13 @@ describe('RooibosPlugin', () => {
             });
 
             it('filters by full test name', async () => {
-                expect(await getIncludedTestNames({ grep: ['^a groupA'] })).to.eql(['is test1', 'is test2']);
-                expect(await getIncludedTestNames({ grep: ['TEST4', 'test3'] })).to.eql(['is test3', 'is test4']);
+                expect(await getIncludedTestNames({ onlyTests: ['^a groupA'] })).to.eql(['is test1', 'is test2']);
+                expect(await getIncludedTestNames({ onlyTests: ['TEST4', 'test3'] })).to.eql(['is test3', 'is test4']);
+                expect(await getIncludedTestNames({ excludeTests: ['groupA'] })).to.eql(['is test3', 'is test4']);
             });
 
             it('combines tags and name filters', async () => {
-                expect(await getIncludedTestNames({ includeTags: ['fail'], grep: ['groupB'] })).to.eql(['is test3']);
+                expect(await getIncludedTestNames({ includeTags: ['fail'], onlyTests: ['groupB'] })).to.eql(['is test3']);
             });
         });
     });
