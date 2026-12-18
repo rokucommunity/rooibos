@@ -1,0 +1,14 @@
+{
+    "//": "Device config with a file the device fails to compile, so the package never launches. The CLI should exit 1 within a few seconds. See 'npm run cli:device:compile-error'.",
+    "extends": "./bsconfig.device.json",
+    "outFile": "out/rooibos-compile-error-test.zip",
+    "files": [
+        "manifest",
+        "source/**/*.*",
+        "components/**/*.*",
+        {
+            "src": "../compile-error/CompileError.brs",
+            "dest": "source/CompileError.brs"
+        }
+    ]
+}

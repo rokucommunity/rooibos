@@ -13,6 +13,8 @@ import { resolveCliRooibosConfig } from './lib/rooibos/RooibosConfig';
 import { resolveCliDevice } from './lib/rooibos/resolveCliDevice';
 import type { ResolvedCliDevice } from './lib/rooibos/resolveCliDevice';
 import { loadCoverageModel, writeCoverageReportsFromCounts } from './lib/rooibos/CoverageReporter';
+import { formatCompileDiagnostics, isCompileFailureOutput } from './lib/rooibos/CompileFailure';
+import type { CompileDiagnostic } from './lib/rooibos/CompileFailure';
 
 /**
  * Load simple `KEY=value` pairs from a .env file into process.env, without
@@ -189,6 +191,16 @@ async function main() {
     let sideloadComplete = false;
     let appReadySinceDeploy = false;
 
+    // On a compile failure the sideload request may never return and the app-exit that follows
+    // gets ignored above, so the run would hang. Compile output arrives before the sideload
+    // request returns, so watch for it from the moment the deploy starts.
+    let deployStarted = false;
+    let compileFailed = false;
+    let compileDiagnostics: CompileDiagnostic[] = [];
+    // roku-debug reports parsed diagnostics ~1s after the last compile error line; wait a bit
+    // longer than that so they can be printed before exiting.
+    const compileFailureExitDelayMs = 1500;
+
     const outputDir = path.resolve(options['coverage-dir']);
     let capturingCounts = false;
     let coverageBuffer: string[] = [];
@@ -250,8 +262,35 @@ async function main() {
         process.exit(currentErrorCode);
     }
 
+    /** The new package failed to compile on the device: report it and fail the run. */
+    function failCompile(delayMs: number) {
+        if (compileFailed) {
+            // already on the way out; diagnostics that arrive meanwhile are still printed
+            return;
+        }
+        compileFailed = true;
+        new Promise<void>((resolve) => {
+            setTimeout(resolve, delayMs);
+        }).then(async () => {
+            console.error('[rooibos] the package failed to compile on the device - failing the run');
+            for (const line of formatCompileDiagnostics(compileDiagnostics)) {
+                console.error(`[rooibos]   ${line}`);
+            }
+            await coverageReportPromise;
+            await rokuDeploy.keyPress({ device: device, key: 'Home' });
+            process.exit(1);
+        }).catch(e => {
+            console.error(e);
+            process.exit(1);
+        });
+    }
+
     telnet.on('console-output', (output) => {
         console.log(output);
+
+        if (deployStarted && isCompileFailureOutput(output)) {
+            failCompile(compileFailureExitDelayMs);
+        }
 
         for (const line of output.split('\n')) {
             if (line.includes('+-=-coverage-counts:start')) {
@@ -301,7 +340,20 @@ async function main() {
         appReadySinceDeploy = true;
     });
 
+    // TelnetAdapter emits parsed compile errors as 'diagnostics' but doesn't type it
+    (telnet as any).on('diagnostics', (diagnostics: CompileDiagnostic[]) => {
+        if (!deployStarted || !diagnostics?.length) {
+            return;
+        }
+        compileDiagnostics = diagnostics;
+        failCompile(compileFailureExitDelayMs);
+    });
+
     telnet.on('app-exit', () => {
+        if (compileFailed) {
+            // the failure handler is already on its way out; it owns the exit
+            return;
+        }
         if (!sideloadComplete || !appReadySinceDeploy) {
             console.log('[rooibos] ignoring app-exit from the previously running channel');
             return;
@@ -321,6 +373,7 @@ async function main() {
         const packagePath = deployZipPath ?? path.resolve(process.cwd(), bsConfig.outFile);
         console.log(`Deploying ${packagePath} to ${deviceLabel}`);
         appReadySinceDeploy = false;
+        deployStarted = true;
         // roku-deploy v4 replaced publish({ host, outDir, outFile }) with sideload({ device, zip }).
         await rokuDeploy.sideload({
             password: password,
