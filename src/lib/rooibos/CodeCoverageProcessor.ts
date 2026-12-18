@@ -3,7 +3,6 @@
 import { Parser, WalkMode, InternalWalkMode, createVisitor, isConditionalCompileStatement, isBlock, walkArray, isLiteralExpression, isNamespaceStatement, BinaryExpression, Block, createToken, TokenKind, GroupingExpression, isForStatement, isFunctionExpression, ParseMode, isFunctionStatement, isMethodStatement, isCallExpression, isVariableExpression, isIfStatement, isWhileStatement, isBinaryExpression, isGroupingExpression, isUnaryExpression, isDottedGetExpression, isIndexedGetExpression, isCallfuncExpression, isTernaryExpression, isNullCoalescingExpression, isArrayLiteralExpression, isAALiteralExpression, isAAMemberExpression, isStatement, isExpressionStatement, util } from 'brighterscript';
 import type { AssignmentStatement, AstNode, BrsFile, CallExpression, ConditionalCompileConstStatement, Editor, Expression, ExpressionStatement, FunctionExpression, FunctionStatement, IfStatement, Locatable, NamespaceStatement, Program, ProgramBuilder, Statement } from 'brighterscript';
 import type { RooibosConfig } from './RooibosConfig';
-import { RawCodeExpression } from './RawCodeExpression';
 import type { FileFactory } from './FileFactory';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -425,7 +424,7 @@ export class CodeCoverageProcessor {
                         // plugins (e.g. an is.* inliner) can graft replacement expressions into
                         // the condition that still carry ranges from a different source file,
                         // which would make this report a bogus line number.
-                        left: new RawCodeExpression(this.getReportLineHitFuncCallText(ifLine, ifStatement)),
+                        left: (Parser.parse(this.getReportLineHitFuncCallText(ifLine, ifStatement)).ast.statements[0] as ExpressionStatement).expression,
                         operator: createToken(TokenKind.And),
                         right: new GroupingExpression({
                             leftParen: createToken(TokenKind.LeftParen),
