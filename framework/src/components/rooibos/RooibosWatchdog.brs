@@ -1,17 +1,18 @@
 ' Runs on its own thread so it keeps counting while the main or render thread is stuck.
 ' Test groups set `activity` when a test (or setup/tearDown) begins and ends. If one
 ' activity runs longer than `timeout` ms, the whole run is failed: the result and
-' shutdown lines the CLI waits for are printed, and the app is sent Home.
+' shutdown lines the CLI waits for are printed, then the app is sent Home - or, where the
+' device refuses that, halted in the debugger.
 function init()
     m.top.functionName = "rooibosWatchdog_run"
 end function
 
 function rooibosWatchdog_run() as void
     timeout = m.top.timeout
-    if type(timeout) <> "Integer" and type(timeout) <> "roInteger" then
-        return
-    end if
-    if timeout <= 0 then
+    ' an integer field reads back as roInt
+    if GetInterface(timeout, "ifInt") = invalid or timeout <= 0 then
+        ' rooibos only starts the watchdog with a positive timeout, so this is a rooibos bug
+        print "[Rooibos Error]: the testTimeout watchdog did not start - timeout is " + type(timeout) + " " + formatJson(timeout)
         return
     end if
 
@@ -49,7 +50,7 @@ function rooibosWatchdog_applyActivity(activity as dynamic, current as dynamic, 
     if activity.state = "begin" then
         timer.mark()
         name = activity.name
-        if type(name) <> "String" and type(name) <> "roString" then
+        if GetInterface(name, "ifString") = invalid then
             name = "unknown test"
         end if
         return name
@@ -59,7 +60,7 @@ function rooibosWatchdog_applyActivity(activity as dynamic, current as dynamic, 
     return current
 end function
 
-function rooibosWatchdog_abort(name as string, timeout as integer, elapsed as integer)
+function rooibosWatchdog_abort(name as string, timeout as integer, elapsed as integer) as void
     print ""
     print "[Rooibos Timeout]: '" + name + "' was still running after " + elapsed.toStr() + "ms (testTimeout is " + timeout.toStr() + "ms). Failing the whole run."
     print "[Rooibos Result]: FAIL"
@@ -68,5 +69,15 @@ function rooibosWatchdog_abort(name as string, timeout as integer, elapsed as in
     ' the stuck thread can't exit the app itself, so go Home from here
     ut = createObject("roUrlTransfer")
     ut.SetUrl("http://localhost:8060/keypress/Home")
-    ut.PostFromString("")
+    code = ut.PostFromString("")
+    if code = 200 then
+        return
+    end if
+
+    ' Many devices refuse ECP calls from apps (403). Rooibos only runs as a dev channel,
+    ' where STOP suspends every thread - so the stuck test stops running, and the debugger's
+    ' thread list shows exactly where it was stuck. An external Home (the CLI sends one)
+    ' still closes the app.
+    print "[Rooibos Timeout]: the device refused the Home keypress (HTTP " + code.toStr() + "), so stopping every thread instead. The 'Threads:' list below shows where the test was stuck."
+    stop
 end function

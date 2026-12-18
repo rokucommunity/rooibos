@@ -1,0 +1,29 @@
+{
+    "//": "Watchdog fixture: A test spins forever on the main thread. The watchdog must fail the run (CLI exits 1). See 'npm run cli:device:watchdog-main-loop'.",
+    "extends": "./bsconfig.device.json",
+    "outFile": "out/rooibos-watchdog-main-loop.zip",
+    "files": [
+        "manifest",
+        "source/**/*.*",
+        "components/**/*.*",
+        {
+            "src": "../watchdog/MainThreadLoop.spec.bs",
+            "dest": "source/MainThreadLoop.spec.bs"
+        }
+    ],
+    "rooibos": {
+        "showOnlyFailures": false,
+        "catchCrashes": true,
+        "colorizeOutput": true,
+        "lineWidth": 70,
+        "failFast": false,
+        "sendHomeOnFinish": false,
+        "keepAppOpen": false,
+        "isGlobalMethodMockingEnabled": true,
+        "codeCoverage": false,
+        "reporters": [
+            "mocha"
+        ],
+        "testTimeout": 3000
+    }
+}
