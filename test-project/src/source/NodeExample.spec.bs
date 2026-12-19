@@ -113,6 +113,7 @@ namespace tests
         @describe("expectCalled and expectNotCalled fail correctly in node tests")
         '+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 
+        @tags("expected-failure")
         @it("expectCalled fails when function is not called")
         function _()
             obj = { foo: function() : return invalid : end function }
@@ -120,6 +121,7 @@ namespace tests
             ' foo is never called - this test should fail
         end function
 
+        @tags("expected-failure")
         @it("expectNotCalled fails when function is called")
         function _()
             obj = { foo: function() : return invalid : end function }

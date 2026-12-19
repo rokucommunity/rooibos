@@ -7,3 +7,24 @@ namespace utils
         return firstName + ", " + lastName
     end function
 end namespace
+
+' Stub targets live here, not in Main.bs: global method mocking skips **/source/main.bs by default
+function globalFunctionWithReturn() as dynamic
+    m.wasCalled = false
+    return false
+end function
+
+function globalFunctionWithoutReturn()
+    m.wasCalled = false
+end function
+
+namespace testNamespace
+    function functionWithReturn() as dynamic
+        m.wasCalled = false
+        return false
+    end function
+
+    function functionWithoutReturn()
+        m.wasCalled = false
+    end function
+end namespace

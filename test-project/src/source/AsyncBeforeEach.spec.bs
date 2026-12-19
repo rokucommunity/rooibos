@@ -14,6 +14,7 @@ namespace tests
             throw "some error in node beforeEach"
         end function
 
+        @tags("expected-failure")
         @it("should count the crashed test in the totals")
         function _()
             m.assertTrue(true)

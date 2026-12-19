@@ -133,6 +133,14 @@ namespace rooibos
             ' Final results to be logged after all test reporters have finished
             resultStatus = "PASS"
             if isFailed then resultStatus = "FAIL"
+            ' Machine-readable counts, for tooling that checks the outcome of a run
+            print "[Rooibos Stats]: " + formatJson({
+                ran: m.stats.ranCount
+                passed: m.stats.passedCount
+                failed: m.stats.failedCount
+                crashed: m.stats.crashedCount
+                ignored: m.stats.ignoredCount
+            })
             print "[Rooibos Result]: " + resultStatus
             print "[Rooibos Shutdown]"
 

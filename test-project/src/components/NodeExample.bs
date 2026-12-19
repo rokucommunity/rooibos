@@ -1,4 +1,4 @@
-import "pkg:/source/Main.bs"
+import "pkg:/source/Globals.bs"
 
 function Init() as void
     m.nameText = m.top.findNode("nameText")
