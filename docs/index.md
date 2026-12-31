@@ -171,7 +171,8 @@ Here is the information converted into a Markdown table:
 | keepAppOpen?                       | boolean         | When true, the app will remain open upon test completion. The default is true. Set false to return execution to Main                                                                               |
 | shutdownDelay?                  | number          | How long (in milliseconds) to sleep before exiting the app when `keepAppOpen` is false, to give the IO/telnet connection time to finish sending all the logs. The default is 400                    |
 | testsFilePattern?                  | string          | The pattern to use to find tests. This is a glob. The default is "**/*.spec.bs"                                                                                                                    |
-| tags?                              | string[]        | The tags listed here control what is run. You can use !tagname to indicate any tests/suites that are skipped. All other tags are ANDed. This is useful for running specific subsets of your suite. |
+| tags?                              | string[]        | The tags listed here control what is run. You can use !tagname to indicate any tests/suites that are skipped. All other tags are ANDed. Tags on a suite or group apply to all of its tests. This is useful for running specific subsets of your suite. See [Filtering by tag and title](#filtering-by-tag-and-title). |
+| grep?                              | string[]        | Only run tests whose full title (`<suite> <group> <test>`) matches at least one of these case-insensitive regular expressions. Prefix a pattern with `!` to skip tests that match it. See [Filtering by tag and title](#filtering-by-tag-and-title). |
 | testSceneName                      | string          | Test scene to use for the test run. Provide a different name here if you need custom setup in your scene. You should extend or duplicate the RooibosScene component (found in RooibosScene.xml)    |
 | isGlobalMethodMockingEnabled       | boolean         | Default is false. Enables mocking and stubbing support for global and namespace functions                                                                                                          |
 | isGlobalMethodMockingEfficientMode | boolean         | default to true, when set causes rooibos to modify only those functions that were mocked or stubbed                                                                                                |
@@ -302,7 +303,7 @@ The following annotations are supported.
 | @params[p1,p2,...,p6]       | Indicates a Parameterized test. Must come _after_ a `@it` annotation. Can accept up to 6 arguments, which are comma separated. When using parameterized tests, the test function signature _must_ accept the same number of arguments, and each of params statement, must also have the same number of params | Up to 6 arguments can be any valid brightscript code, which can be parsed with an `eval` function |
 | @ignoreParams[p1,p2,...,p6] | A Convenience tag, which makes it easy to temporarily _comment out_ params tests we do not want to run.                                                                                                                                                                                                       | As per `@params`                                                                                  |
 | @onlyParams[p1,p2,...,p6]   | A Convenience tag, which makes it easy to temporarily run just one set of params, so you can run one or more of the params in a params block. Very useful for focusing on a failing test case                                                                                                                 | As per `@params`                                                                                  |
-| @tags("one","two"..."n")    | Allows indicating the tags to apply to the group,test or suite. This is a really effective way to categorize your test suite. These tags can be used to filter tests in your rooibos bsconfig options.                                                                                                        | List of tag names to apply                                                                        |
+| @tags("one","two"..."n")    | Allows indicating the tags to apply to the group,test or suite. This is a really effective way to categorize your test suite. These tags can be used to filter tests with the `tags` bsconfig option or the CLI's `--tags` flag; see [Filtering by tag and title](#filtering-by-tag-and-title).                                                                                                        | List of tag names to apply                                                                        |
 | @noCatch                    | If present, will not catch errors for the test or suite it is placed on. This is handy when developing, and you want to debug the exact line on which an error occurred.                                                                                                                                      | none                                                                                              |
 | @noEarlyExit                | If present, will not exit a test on an assertion failure, which prevents crashes/skewed results. This annotation is mainly used for testing, such as testing rooibos framework itself. It is recommend that you _do not_ use this annotation.                                                                 | none                                                                                              |
 | @async                      | If present, on a test suite or test case (e.g. @it) indicates that the test will execute asynchronously. This will allow you to use observeField in your tests. The only argument is timeout in ms  e.g. @async(2000). Default time out is 2000ms for a test, and 6000 for a test suite                       | max time in ms                                                                                    |
@@ -639,6 +640,100 @@ The log reporter will indicate which tests are ignored, if you have log verbosit
 If you place `@only` above a test suite, describe group, or test case, it will run that test in solo mode. In solo mode, execution is limited to those suites, groups or test cases, which also have a `@only' annotation.
 
 A good working practice is to put a `@only` annotation on the suite for the class you are working on, then the group, then the individual test. You can then simply remove the annotation from the test when you have finished, and run the tests again, to see if you caused regression in any of the group's tests, then remove from the group and run the suite, then finally remove the `@only` annotation from the suite. This will allow you to run the least amount of tests at any time, while you work, giving you the fastest testing turnaround time.
+
+### Filtering by tag and title
+<a name="filtering-by-tag-and-title"></a>
+`@only` and `@ignore` change your source code. To pick tests without editing anything (for example in CI), filter by **tag** or by **title**, either in the `rooibos` block of your bsconfig or with the [CLI](#command-line-interface):
+
+| What           | bsconfig        | CLI                       |
+| -------------- | --------------- | ------------------------- |
+| Tags           | `"tags": [...]` | `--tags ...`              |
+| Title patterns | `"grep": [...]` | `--only ...` (or `--grep`) |
+
+A CLI flag replaces the matching bsconfig value for that run. Filtering happens when the package is built, so neither CLI flag works with `--no-build`.
+
+#### Tagging tests
+
+Put `@tags` on a suite, a group, or a single test. A test has its own tags plus the tags of its group and suite:
+
+```brighterscript
+@tags("DeviceTests")
+@suite("Network")
+class NetworkTests extends rooibos.BaseTestSuite
+
+    @describe("requests")
+
+    @it("sends a request")                 ' tags: DeviceTests
+    function _()
+    end function
+
+    @tags("slow")
+    @it("retries after a timeout")         ' tags: DeviceTests, slow
+    function _()
+    end function
+end class
+```
+
+#### Filtering by tag
+
+- A plain tag means the test must have that tag. With several plain tags, a test must have **all** of them.
+- A tag starting with `!` means the test must **not** have that tag. A test with **any** excluded tag is skipped, even if it matches the plain tags.
+- With only `!` tags, every other test runs, including untagged ones.
+
+```bash
+npx rooibos --tags DeviceTests                       # only tests tagged DeviceTests
+npx rooibos --tags '!DeviceTests'                    # everything except tests tagged DeviceTests
+npx rooibos --tags '!DeviceTests' '!slow'            # everything except tests tagged DeviceTests or slow
+npx rooibos --tags DeviceTests slow                  # only tests tagged both DeviceTests and slow
+npx rooibos --tags DeviceTests '!slow'               # DeviceTests, but not the slow ones
+```
+
+```json
+"rooibos": {
+    "tags": ["!integration", "!fixme"]
+}
+```
+
+The order of the values doesn't matter; they're all applied together. There's no "either tag" (OR) option.
+
+#### Filtering by title
+
+Each value is a regular expression, matched against the test's full title: `<suite> <group> <test>`, joined with single spaces. With the example above, that's `Network requests retries after a timeout`. A suite declared with a bare `@suite` uses its class name, and every row of a `@params` test shares the test's title, so the rows are filtered together.
+
+- Matching ignores case, and a pattern can match anywhere in the title.
+- With several plain patterns, a test runs if it matches **any** of them.
+- A pattern starting with `!` skips tests that match it, and the rest of the pattern is still a regular expression. A test matching **any** `!` pattern is skipped, even if it matches a plain pattern.
+
+```bash
+npx rooibos --only login                             # titles containing "login"
+npx rooibos --only login logout                      # titles containing "login" or "logout"
+npx rooibos --only '!flaky'                          # everything except titles containing "flaky"
+npx rooibos --only login '!flaky'                    # "login" titles, minus the "flaky" ones
+npx rooibos --only '^Network requests'               # the "requests" group of the "Network" suite
+npx rooibos --only 'timeout$'                        # tests whose name ends in "timeout"
+```
+
+Because the pattern is matched against the whole title, `^` anchors to the start of the **suite** name and `$` to the end of the **test** name.
+
+To match a title that contains a literal `!` at the start of your pattern, escape it so it isn't read as "skip": `--only '\!important'` or `--only '[!]important'`.
+
+#### Combining filters
+
+A test runs only if it passes **both** the tag filter and the title filter:
+
+```bash
+npx rooibos --tags DeviceTests --only login '!flaky'
+```
+
+Filters work on top of `@only` and `@ignore`: a filtered-out test never runs, even if it has `@only`.
+
+#### What gets reported
+
+If no test in a suite passes the filters, the suite is left out of the run entirely. If only some tests in a suite pass, the rest are reported as skipped.
+
+#### Shell quoting
+
+In bash and zsh, put values that start with `!` in single quotes (`'!slow'`), otherwise the shell may try to expand them. Quote regular expressions too, so characters like `^`, `$`, `*` and `|` reach rooibos unchanged. PowerShell and `cmd.exe` don't need the quotes for `!`.
 
 
 ### Only show output for failures
@@ -1027,6 +1122,19 @@ Pass `--host`, `--esn` or `--instance-url`, but only one of them. `ROKU_HOST` is
   - `--code-coverage` - turn code coverage on (or off with `--no-code-coverage`) for the CLI's build, overriding the `codeCoverage` setting in your bsconfig. Has no effect with `--no-build`, since the package is already built.
   - `--staging-dir` - path to the built package directory (staging output). With `--no-build` this is zipped and deployed as-is; otherwise it overrides where the build stages.
   - `--no-build` - skip the internal build and deploy an existing staging directory (from `--staging-dir` or the bsconfig). It must have been built with the rooibos plugin.
+  - `--tags` - only run tests that have all of the given tags; prefix a tag with `!` to skip tests that have it. Tags on a suite or group apply to its tests. Replaces `tags` from your bsconfig.
+  - `--only` (alias `--grep`) - only run tests whose full title (`<suite> <group> <test>`) matches one of the given case-insensitive regular expressions; prefix a pattern with `!` to skip tests that match it. Replaces `grep` from your bsconfig.
+
+  The filter flags have no effect with `--no-build`, since filtering happens when the package is built. In bash, put `!` values in single quotes so the shell leaves them alone. See [Filtering by tag and title](#filtering-by-tag-and-title) for the full rules and more examples.
+
+```bash
+# run only the tests tagged "DeviceTests"
+npx rooibos --project bsconfig.json --tags DeviceTests
+# run everything except the tests tagged "DeviceTests"
+npx rooibos --project bsconfig.json --tags '!DeviceTests'
+# run the login tests, skipping the flaky ones
+npx rooibos --project bsconfig.json --only login '!flaky'
+```
 
 Environment variables (`ROKU_HOST`, `ROKU_PASSWORD`, `ROKU_RCE_TOKEN`) can also be placed in a `.env` file in the directory you run the CLI from. Variables already set in the environment take precedence over the file.
 

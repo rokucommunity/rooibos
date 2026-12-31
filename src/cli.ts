@@ -60,6 +60,8 @@ let options = yargs
     .option('code-coverage', { type: 'boolean', description: 'Turn code coverage on (or off with --no-code-coverage) for the CLI\'s build, overriding the rooibos block of the bsconfig. Has no effect with --no-build.' })
     .option('staging-dir', { type: 'string', description: 'Path to the built package directory (staging output). With --no-build this is zipped and deployed as-is; otherwise it overrides where the build stages. Coverage models are read from here.' })
     .option('build', { type: 'boolean', default: true, description: 'Pass --no-build to skip the internal bsc build and deploy an existing staging directory (from --staging-dir or the bsconfig). Assumes it was built with the rooibos plugin so coverage helpers are present.' })
+    .option('tags', { type: 'array', string: true, description: 'Only run tests that have all of these tags; prefix a tag with ! to skip tests that have it (e.g. --tags DeviceTests, or --tags \'!DeviceTests\'). Tags on a suite or group apply to its tests. Replaces the bsconfig rooibos.tags. Has no effect with --no-build.' })
+    .option('only', { type: 'array', string: true, alias: 'grep', description: 'Only run tests whose full title ("<suite> <group> <test>") matches one of these case-insensitive regular expressions; prefix a pattern with ! to skip tests that match it. Replaces the bsconfig rooibos.grep. Has no effect with --no-build.' })
     .check((argv) => {
         password = argv.password ?? process.env.ROKU_PASSWORD;
         if (!password) {
@@ -88,9 +90,16 @@ async function main() {
     const rawConfig: BsConfig = util.loadConfigFile(bsconfigPath);
     const bsConfig = util.normalizeConfig(rawConfig);
 
-    const rooibosConfig = resolveCliRooibosConfig((rawConfig as any).rooibos, { codeCoverage: options['code-coverage'] });
+    const rooibosConfig = resolveCliRooibosConfig((rawConfig as any).rooibos, {
+        codeCoverage: options['code-coverage'],
+        tags: options.tags,
+        grep: options.only
+    });
     if (options['code-coverage'] !== undefined && options.build === false) {
         console.warn('[rooibos] --code-coverage/--no-code-coverage has no effect with --no-build: the existing package was already built, so its coverage setting is whatever it was built with');
+    }
+    if ((options.tags !== undefined || options.only !== undefined) && options.build === false) {
+        console.warn('[rooibos] --tags/--only have no effect with --no-build: test filtering happens when the package is built');
     }
 
     const { device, label: deviceLabel } = target;
@@ -151,7 +160,7 @@ async function main() {
         const builder = new ProgramBuilder();
         builder.logger.logLevel = logLevel;
         // --staging-dir (if given) flows into bsc as its stagingDir via the spread
-        const { token: _token, esn: _esn, 'instance-url': _instanceUrlKebab, instanceUrl: _instanceUrl, ...buildOptions } = options;
+        const { token: _token, esn: _esn, 'instance-url': _instanceUrlKebab, instanceUrl: _instanceUrl, tags: _tags, only: _only, grep: _grep, ...buildOptions } = options;
         await builder.run(<any>{
             ...buildOptions,
             ...(rooibosConfig ? { rooibos: rooibosConfig } : {}),
