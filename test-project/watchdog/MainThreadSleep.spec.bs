@@ -1,0 +1,22 @@
+import "pkg:/source/rooibos/BaseTestSuite.bs"
+
+' Only built by bsconfig.watchdog-main-sleep.json. A test that blocks the main thread longer
+' than testTimeout, then returns; the watchdog must still fail the run.
+namespace tests
+    @only
+    @suite
+    class WatchdogMainThreadSleepTests extends rooibos.BaseTestSuite
+
+        '+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+        @describe("main thread")
+        '+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+
+        @it("sleeps past the timeout")
+        function _()
+            print "[WatchdogFixture] sleeping 10s on the main thread"
+            sleep(10000)
+            m.assertTrue(true)
+        end function
+
+    end class
+end namespace

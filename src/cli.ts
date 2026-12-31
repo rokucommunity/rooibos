@@ -58,6 +58,7 @@ let options = yargs
     .option('log-level', { type: 'string', defaultDescription: '"log"', description: 'The log level. Value can be "error", "warn", "log", "info", "debug".' })
     .option('coverage-dir', { type: 'string', default: './coverage', description: 'Directory to write coverage reports into when codeCoverage is on: lcov.info, coverage-final.json and an html/ report.' })
     .option('code-coverage', { type: 'boolean', description: 'Turn code coverage on (or off with --no-code-coverage) for the CLI\'s build, overriding the rooibos block of the bsconfig. Has no effect with --no-build.' })
+    .option('test-timeout', { type: 'number', description: 'Fail the whole run if any one test runs longer than this many milliseconds, overriding testTimeout in the rooibos block of the bsconfig. 0 turns it off. Has no effect with --no-build.' })
     .option('staging-dir', { type: 'string', description: 'Path to the built package directory (staging output). With --no-build this is zipped and deployed as-is; otherwise it overrides where the build stages. Coverage models are read from here.' })
     .option('build', { type: 'boolean', default: true, description: 'Pass --no-build to skip the internal bsc build and deploy an existing staging directory (from --staging-dir or the bsconfig). Assumes it was built with the rooibos plugin so coverage helpers are present.' })
     .check((argv) => {
@@ -69,6 +70,10 @@ let options = yargs
         if (!argv.project) {
             console.log('No project file specified. Using "./bsconfig.json"');
 
+        }
+        const testTimeout = argv['test-timeout'];
+        if (testTimeout !== undefined && (!Number.isInteger(testTimeout) || testTimeout < 0)) {
+            return new Error('--test-timeout must be a whole number of milliseconds (0 turns it off)');
         }
         let bsconfigPath = argv.project ?? './bsconfig.json';
 
@@ -88,9 +93,15 @@ async function main() {
     const rawConfig: BsConfig = util.loadConfigFile(bsconfigPath);
     const bsConfig = util.normalizeConfig(rawConfig);
 
-    const rooibosConfig = resolveCliRooibosConfig((rawConfig as any).rooibos, { codeCoverage: options['code-coverage'] });
+    const rooibosConfig = resolveCliRooibosConfig((rawConfig as any).rooibos, {
+        codeCoverage: options['code-coverage'],
+        testTimeout: options['test-timeout']
+    });
     if (options['code-coverage'] !== undefined && options.build === false) {
         console.warn('[rooibos] --code-coverage/--no-code-coverage has no effect with --no-build: the existing package was already built, so its coverage setting is whatever it was built with');
+    }
+    if (options['test-timeout'] !== undefined && options.build === false) {
+        console.warn('[rooibos] --test-timeout has no effect with --no-build: the existing package was already built, so its testTimeout is whatever it was built with');
     }
 
     const { device, label: deviceLabel } = target;

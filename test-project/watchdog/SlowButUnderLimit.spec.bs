@@ -1,0 +1,68 @@
+import "pkg:/source/rooibos/BaseTestSuite.bs"
+
+' Only built by bsconfig.watchdog-slow-ok.json. Every test (and setup/beforeEach) is slow but
+' under testTimeout, while the run as a whole takes far longer than it. The run must PASS:
+' the watchdog's clock restarts for each test.
+namespace tests
+    @only
+    @suite
+    class WatchdogSlowMainTests extends rooibos.BaseTestSuite
+
+        protected override function setup()
+            sleep(1000)
+        end function
+
+        protected override function beforeEach()
+            sleep(500)
+        end function
+
+        protected override function afterEach()
+            sleep(500)
+        end function
+
+        '+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+        @describe("slow main-thread tests")
+        '+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+
+        @it("slow test")
+        @params(1)
+        @params(2)
+        @params(3)
+        @params(4)
+        @params(5)
+        function _(index)
+            sleep(1500)
+            m.assertTrue(index > 0)
+        end function
+
+    end class
+
+    @only
+    @SGNode("NodeExample")
+    @suite
+    class WatchdogSlowNodeTests extends rooibos.BaseTestSuite
+
+        '+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+        @describe("slow node tests")
+        '+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+
+        @async(5000)
+        @it("slow async test")
+        @params(1)
+        @params(2)
+        @params(3)
+        @params(4)
+        function _(index)
+            m.timer = createObject("roSGNode", "Timer")
+            m.timer.duration = 1.5
+            m.timer.observeFieldScoped("fire", "WatchdogSlowNodeTests_onTimer")
+            m.timer.control = "start"
+        end function
+
+    end class
+end namespace
+
+function WatchdogSlowNodeTests_onTimer()
+    m.testSuite.assertTrue(true)
+    m.testSuite.done()
+end function

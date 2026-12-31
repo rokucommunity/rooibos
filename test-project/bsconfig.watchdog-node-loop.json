@@ -1,0 +1,29 @@
+{
+    "//": "Watchdog fixture: A node test spins forever on the render thread. The watchdog must fail the run (CLI exits 1). See 'npm run cli:device:watchdog-node-loop'.",
+    "extends": "./bsconfig.device.json",
+    "outFile": "out/rooibos-watchdog-node-loop.zip",
+    "files": [
+        "manifest",
+        "source/**/*.*",
+        "components/**/*.*",
+        {
+            "src": "../watchdog/NodeLoop.spec.bs",
+            "dest": "source/NodeLoop.spec.bs"
+        }
+    ],
+    "rooibos": {
+        "showOnlyFailures": false,
+        "catchCrashes": true,
+        "colorizeOutput": true,
+        "lineWidth": 70,
+        "failFast": false,
+        "sendHomeOnFinish": false,
+        "keepAppOpen": false,
+        "isGlobalMethodMockingEnabled": true,
+        "codeCoverage": false,
+        "reporters": [
+            "mocha"
+        ],
+        "testTimeout": 3000
+    }
+}

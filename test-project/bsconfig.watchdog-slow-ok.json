@@ -1,0 +1,29 @@
+{
+    "//": "Watchdog fixture: Every test is slow but under testTimeout, and the run is far longer than it. The run must pass (CLI exits 0). See 'npm run cli:device:watchdog-slow-ok'.",
+    "extends": "./bsconfig.device.json",
+    "outFile": "out/rooibos-watchdog-slow-ok.zip",
+    "files": [
+        "manifest",
+        "source/**/*.*",
+        "components/**/*.*",
+        {
+            "src": "../watchdog/SlowButUnderLimit.spec.bs",
+            "dest": "source/SlowButUnderLimit.spec.bs"
+        }
+    ],
+    "rooibos": {
+        "showOnlyFailures": false,
+        "catchCrashes": true,
+        "colorizeOutput": true,
+        "lineWidth": 70,
+        "failFast": false,
+        "sendHomeOnFinish": false,
+        "keepAppOpen": false,
+        "isGlobalMethodMockingEnabled": true,
+        "codeCoverage": false,
+        "reporters": [
+            "mocha"
+        ],
+        "testTimeout": 3000
+    }
+}

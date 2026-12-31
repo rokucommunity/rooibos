@@ -1,0 +1,29 @@
+{
+    "//": "Watchdog fixture: beforeEach spins forever. The watchdog must fail the run (CLI exits 1). See 'npm run cli:device:watchdog-before-each'.",
+    "extends": "./bsconfig.device.json",
+    "outFile": "out/rooibos-watchdog-before-each.zip",
+    "files": [
+        "manifest",
+        "source/**/*.*",
+        "components/**/*.*",
+        {
+            "src": "../watchdog/BeforeEachLoop.spec.bs",
+            "dest": "source/BeforeEachLoop.spec.bs"
+        }
+    ],
+    "rooibos": {
+        "showOnlyFailures": false,
+        "catchCrashes": true,
+        "colorizeOutput": true,
+        "lineWidth": 70,
+        "failFast": false,
+        "sendHomeOnFinish": false,
+        "keepAppOpen": false,
+        "isGlobalMethodMockingEnabled": true,
+        "codeCoverage": false,
+        "reporters": [
+            "mocha"
+        ],
+        "testTimeout": 3000
+    }
+}

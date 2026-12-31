@@ -22,6 +22,8 @@ namespace rooibos
         testsData = invalid
         tests = []
         public deferred = invalid
+        ' the RooibosWatchdog task node, when testTimeout is on
+        private watchdog = invalid
 
         function new(testSuite as rooibos.BaseTestSuite, data as roAssociativeArray)
             m.testSuite = testSuite
@@ -57,6 +59,7 @@ namespace rooibos
             rooibos.common.logTrace(">>>>>>>>>>>>")
             rooibos.common.logTrace("RUNNING TEST GROUP")
             m.testRunner = m.testSuite.testRunner
+            m.watchdog = m.findWatchdog()
             m.notifyReportersOnTestGroupBegin()
             if m.testSuite.isNodeTest = true then
                 rooibos.common.logTrace("THIS GROUP IS ASYNC")
@@ -72,6 +75,7 @@ namespace rooibos
         end function
 
         function runSync()
+            m.watchdogBegin(m.getWatchdogLabel("setup"))
             isOk = m.runSuiteFunction(m.setupFunctionName, "setup")
 
             if isOk then
@@ -87,6 +91,9 @@ namespace rooibos
                         continue for
                     end if
 
+                    ' beforeEach and afterEach count towards the test's time
+                    m.watchdogBegin(m.getWatchdogLabel(test.name))
+
                     isOk = m.runSuiteFunction(m.beforeEachFunctionName, "beforeEach", test)
 
                     if isOk then
@@ -96,6 +103,7 @@ namespace rooibos
                     end if
 
                     m.runSuiteFunction(m.afterEachFunctionName, "afterEach", test)
+                    m.watchdogEnd()
 
                     m.stats.appendTestResult(test.result)
 
@@ -108,11 +116,14 @@ namespace rooibos
                 rooibos.common.logError("ERROR running test setup function")
             end if
             m.notifyReportersOnTestGroupComplete()
+            m.watchdogBegin(m.getWatchdogLabel("tearDown"))
             m.runSuiteFunction(m.tearDownFunctionName, "tearDown")
+            m.watchdogEnd()
         end function
 
 
         function runAsync()
+            m.watchdogBegin(m.getWatchdogLabel("setup"))
             isOk = m.runSuiteFunction(m.setupFunctionName, "setup")
             m.testTimer = createObject("roTimespan")
 
@@ -126,7 +137,9 @@ namespace rooibos
                 m.runNextAsync()
             else
                 rooibos.common.logError("ERROR running test setup function")
+                m.watchdogBegin(m.getWatchdogLabel("tearDown"))
                 m.runSuiteFunction(m.tearDownFunctionName, "tearDown")
+                m.watchdogEnd()
             end if
         end function
 
@@ -141,6 +154,8 @@ namespace rooibos
                 m.finishAsyncTests()
             else
                 test = m.currentTest
+                ' ends in onAsyncTestComplete, or in finishAsyncTests when beforeEach fails
+                m.watchdogBegin(m.getWatchdogLabel(test.name))
                 ' Check to see if the test is ignored or if the suite is timed out
                 ' and skip the before and after hooks
                 if test.isIgnored or m.testSuite.isSuiteTimedOut() then
@@ -191,6 +206,7 @@ namespace rooibos
                 m.testSuite.cleanStubs()
             end if
             m.runSuiteFunction(m.afterEachFunctionName, "afterEach", m.currentTest)
+            m.watchdogEnd()
             m.stats.appendTestResult(m.currentTest.result)
 
             if m.stats.hasFailures and m.testSuite.isFailingFast then
@@ -204,7 +220,9 @@ namespace rooibos
         end function
 
         private function finishAsyncTests()
+            m.watchdogBegin(m.getWatchdogLabel("tearDown"))
             m.runSuiteFunction(m.tearDownFunctionName, "tearDown")
+            m.watchdogEnd()
             rooibos.common.logTrace("Indicating test suite is done")
             m.notifyReportersOnTestGroupComplete()
             rooibos.promises.resolve(true, m.deferred)
@@ -236,6 +254,37 @@ namespace rooibos
             end if
 
             return false
+        end function
+
+        '+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+        '++ watchdog (testTimeout)
+        '+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+
+        private function findWatchdog() as dynamic
+            if m.testRunner = invalid or rooibos.getTestTimeout(m.testRunner.config) <= 0 then
+                return invalid
+            end if
+            if type(m.global) <> "roSGNode" or not m.global.hasField("_rbs_wd") then
+                return invalid
+            end if
+            return m.global._rbs_wd
+        end function
+
+        private function getWatchdogLabel(name as string) as string
+            return m.testSuite.name + " > " + m.name + " > " + name
+        end function
+
+        ' each begin restarts the watchdog's clock for the named activity
+        private function watchdogBegin(name as string)
+            if m.watchdog <> invalid then
+                m.watchdog.activity = { state: "begin", name: name }
+            end if
+        end function
+
+        private function watchdogEnd()
+            if m.watchdog <> invalid then
+                m.watchdog.activity = { state: "end" }
+            end if
         end function
 
         private function notifyReportersOnTestGroupBegin()

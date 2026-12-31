@@ -21,6 +21,12 @@
         "cli:device": "ts-node src/cli.ts --project test-project/bsconfig.device.json",
         "cli:device:app-exit": "ts-node src/cli.ts --project test-project/bsconfig.app-exit.json",
         "cli:device:compile-error": "ts-node src/cli.ts --project test-project/bsconfig.compile-error.json",
+        "cli:device:watchdog-main-loop": "ts-node src/cli.ts --project test-project/bsconfig.watchdog-main-loop.json",
+        "cli:device:watchdog-main-sleep": "ts-node src/cli.ts --project test-project/bsconfig.watchdog-main-sleep.json",
+        "cli:device:watchdog-before-each": "ts-node src/cli.ts --project test-project/bsconfig.watchdog-before-each.json",
+        "cli:device:watchdog-node-loop": "ts-node src/cli.ts --project test-project/bsconfig.watchdog-node-loop.json",
+        "cli:device:watchdog-async-never-done": "ts-node src/cli.ts --project test-project/bsconfig.watchdog-async-never-done.json",
+        "cli:device:watchdog-slow-ok": "ts-node src/cli.ts --project test-project/bsconfig.watchdog-slow-ok.json",
         "package": "npm run build && npm pack"
     },
     "dependencies": {

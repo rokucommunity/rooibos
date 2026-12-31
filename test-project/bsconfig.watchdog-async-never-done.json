@@ -1,0 +1,29 @@
+{
+    "//": "Watchdog fixture: An async node test never calls m.done() and has a 10 minute @async timeout. The watchdog must fail the run (CLI exits 1). See 'npm run cli:device:watchdog-async-never-done'.",
+    "extends": "./bsconfig.device.json",
+    "outFile": "out/rooibos-watchdog-async-never-done.zip",
+    "files": [
+        "manifest",
+        "source/**/*.*",
+        "components/**/*.*",
+        {
+            "src": "../watchdog/AsyncNeverDone.spec.bs",
+            "dest": "source/AsyncNeverDone.spec.bs"
+        }
+    ],
+    "rooibos": {
+        "showOnlyFailures": false,
+        "catchCrashes": true,
+        "colorizeOutput": true,
+        "lineWidth": 70,
+        "failFast": false,
+        "sendHomeOnFinish": false,
+        "keepAppOpen": false,
+        "isGlobalMethodMockingEnabled": true,
+        "codeCoverage": false,
+        "reporters": [
+            "mocha"
+        ],
+        "testTimeout": 3000
+    }
+}

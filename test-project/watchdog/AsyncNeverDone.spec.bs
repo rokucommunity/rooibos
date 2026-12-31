@@ -1,0 +1,23 @@
+import "pkg:/source/rooibos/BaseTestSuite.bs"
+
+' Only built by bsconfig.watchdog-async-never-done.json. An async node test that never calls
+' m.done() and has a 10 minute @async timeout; no thread is blocked, the run just stalls. The
+' watchdog must fail the run.
+namespace tests
+    @only
+    @SGNode("NodeExample")
+    @suite
+    class WatchdogAsyncNeverDoneTests extends rooibos.BaseTestSuite
+
+        '+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+        @describe("async")
+        '+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+
+        @async(600000)
+        @it("never calls done")
+        function _()
+            print "[WatchdogFixture] returning without calling m.done()"
+        end function
+
+    end class
+end namespace

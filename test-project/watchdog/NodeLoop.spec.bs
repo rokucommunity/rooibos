@@ -1,0 +1,33 @@
+import "pkg:/source/rooibos/BaseTestSuite.bs"
+
+' Only built by bsconfig.watchdog-node-loop.json. A node test that spins forever on the render
+' thread; the watchdog must fail the run even though the render thread never yields.
+namespace tests
+    @only
+    @SGNode("NodeExample")
+    @suite
+    class WatchdogNodeLoopTests extends rooibos.BaseTestSuite
+
+        '+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+        @describe("render thread")
+        '+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+
+        @async
+        @it("passes before the hang")
+        function _()
+            m.assertTrue(true)
+            m.done()
+        end function
+
+        @async(600000)
+        @it("spins forever")
+        function _()
+            print "[WatchdogFixture] entering an infinite loop on the render thread"
+            i = 0
+            while true
+                i++
+            end while
+        end function
+
+    end class
+end namespace

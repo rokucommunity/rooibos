@@ -1,0 +1,29 @@
+import "pkg:/source/rooibos/BaseTestSuite.bs"
+
+' Only built by bsconfig.watchdog-main-loop.json. A test that spins forever on the main
+' thread; the testTimeout watchdog must fail the run.
+namespace tests
+    @only
+    @suite
+    class WatchdogMainThreadLoopTests extends rooibos.BaseTestSuite
+
+        '+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+        @describe("main thread")
+        '+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+
+        @it("passes before the hang")
+        function _()
+            m.assertTrue(true)
+        end function
+
+        @it("spins forever")
+        function _()
+            print "[WatchdogFixture] entering an infinite loop on the main thread"
+            i = 0
+            while true
+                i++
+            end while
+        end function
+
+    end class
+end namespace

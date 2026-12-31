@@ -1,0 +1,28 @@
+import "pkg:/source/rooibos/BaseTestSuite.bs"
+
+' Only built by bsconfig.watchdog-before-each.json. beforeEach spins forever; it counts towards
+' the test's time, so the watchdog must fail the run.
+namespace tests
+    @only
+    @suite
+    class WatchdogBeforeEachLoopTests extends rooibos.BaseTestSuite
+
+        protected override function beforeEach()
+            print "[WatchdogFixture] entering an infinite loop in beforeEach"
+            i = 0
+            while true
+                i++
+            end while
+        end function
+
+        '+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+        @describe("beforeEach")
+        '+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+
+        @it("never gets to run")
+        function _()
+            m.assertTrue(true)
+        end function
+
+    end class
+end namespace
