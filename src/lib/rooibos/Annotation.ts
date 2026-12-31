@@ -1,5 +1,5 @@
 import type { AnnotationExpression, BrsFile, Expression, Statement } from 'brighterscript';
-import { util } from 'brighterscript';
+import { TypedFunctionType, util, VoidType } from 'brighterscript';
 import { diagnosticNoTestNameDefined, diagnosticMultipleDescribeAnnotations, diagnosticMultipleTestOnFunctionDefined, diagnosticSlowAnnotationRequiresNumber } from '../utils/Diagnostics';
 import { linkAnnotationToStatement } from './Utils';
 
@@ -45,6 +45,78 @@ let annotationLookup = {
     nocatch: AnnotationType.NoCatch,
     noearlyexit: AnnotationType.NoEarlyExit
 };
+
+//brighterscript function declarations can't express "any number of args"
+function variadic(name: string) {
+    const type = new TypedFunctionType(VoidType.instance).setName(name);
+    type.isVariadic = true;
+    return type;
+}
+
+/**
+ * The annotations rooibos supports. Brighterscript flags any annotation that isn't declared by a plugin
+ */
+export const annotationDeclarations: Array<{ type: string | TypedFunctionType; description: string; allowNonLiteralArgs?: boolean }> = [{
+    type: 'sub suite(name = "" as string)',
+    description: 'Marks a class as a test suite. Uses the class name if no name is given'
+}, {
+    type: 'sub describe(name = "" as string)',
+    description: 'Starts a new group of tests'
+}, {
+    type: 'sub it(name = "" as string)',
+    description: 'Marks a function as a test case'
+}, {
+    type: 'sub ignore(reason = "" as string)',
+    description: 'Do not run the suite, group, or test that follows'
+}, {
+    type: 'sub only()',
+    description: 'Only run the suite, group, or test that follows (and any others marked with `@only`)'
+}, {
+    type: 'sub SGNode(nodeName as string)',
+    description: 'Run the suite inside a node that extends the given component'
+}, {
+    type: 'sub async(timeout = 0 as integer)',
+    description: 'Run the suite or test asynchronously. `timeout` is in milliseconds, and defaults to 60000 for suites and 2000 for tests'
+}, {
+    type: 'sub slow(duration = 75 as integer)',
+    description: 'How long a test can take (in milliseconds) before it is reported as slow'
+}, {
+    type: 'sub setup()',
+    description: 'Run this function once, before all of the tests in the suite or group'
+}, {
+    type: 'sub tearDown()',
+    description: 'Run this function once, after all of the tests in the suite or group'
+}, {
+    type: 'sub beforeEach()',
+    description: 'Run this function before each test in the suite or group'
+}, {
+    type: 'sub afterEach()',
+    description: 'Run this function after each test in the suite or group'
+}, {
+    type: variadic('params'),
+    description: 'Run the test with these args. Can be used multiple times, to run the test once for each set of args',
+    allowNonLiteralArgs: true
+}, {
+    type: variadic('onlyParams'),
+    description: 'Same as `@params`, but only run the test with these args',
+    allowNonLiteralArgs: true
+}, {
+    type: variadic('ignoreParams'),
+    description: 'Same as `@params`, but do not run the test with these args',
+    allowNonLiteralArgs: true
+}, {
+    type: variadic('tags'),
+    description: 'Tags for the suite, group, or test. These can be used to filter which tests are run'
+}, {
+    type: 'sub noCatch()',
+    description: 'Do not catch errors in the suite or test, so you can see the line that crashed'
+}, {
+    type: 'sub noEarlyExit()',
+    description: 'Do not exit a test when an assertion fails'
+}, {
+    type: 'sub disableMocking()',
+    description: 'Do not add global mocking support to this function, or to the functions in this namespace'
+}];
 
 interface ParsedComment {
     blockAnnotation?: RooibosAnnotation;

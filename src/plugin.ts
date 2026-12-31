@@ -29,7 +29,7 @@ import * as minimatch from 'minimatch';
 import * as path from 'path';
 import { MockUtil } from './lib/rooibos/MockUtil';
 import { getScopeForSuite, getUnresolvedNameDiagnostics } from './lib/rooibos/Utils';
-import { AnnotationType, getAnnotationType } from './lib/rooibos/Annotation';
+import { annotationDeclarations, AnnotationType, getAnnotationType } from './lib/rooibos/Annotation';
 import { RooibosLogPrefix } from './lib/utils/Diagnostics';
 
 const paramsValidationTag = 'rooibos-params-validation';
@@ -37,6 +37,7 @@ const paramsValidationTag = 'rooibos-params-validation';
 export class RooibosPlugin implements CompilerPlugin {
 
     public name = 'rooibosPlugin';
+    public annotations = annotationDeclarations;
     public session: RooibosSession;
     public codeCoverageProcessor: CodeCoverageProcessor;
     public mockUtil: MockUtil;
